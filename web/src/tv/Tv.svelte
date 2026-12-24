@@ -6,7 +6,6 @@
   import { createStage, type Stage } from "../lib/stage/stage";
   import { Countdown } from "../lib/ui/countdown.svelte";
   import FloatingReactions from "../lib/ui/FloatingReactions.svelte";
-  import { qrSvg } from "../lib/ui/qr";
   import Scenery from "../lib/ui/Scenery.svelte";
   import AudienceLights from "./AudienceLights.svelte";
   import BottomBar from "./BottomBar.svelte";
@@ -49,7 +48,7 @@
     busy = true;
     failure = "";
     try {
-      const place = await findPlace();
+      const [place, { qrSvg }] = await Promise.all([findPlace(), import("../lib/ui/qr")]);
       if (!place) return fail("Esse código não é válido.");
       code = place.code;
       qr = qrSvg(`${location.origin}/s/${place.code}?t=${place.screen}`);

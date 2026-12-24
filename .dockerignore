@@ -1,6 +1,0 @@
-*
-!package.json
-!bun.lock
-!src
-!public
-src/*.test.ts

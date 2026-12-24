@@ -108,6 +108,7 @@ await t.run(async () => {
   await ana.click("#sureYes");
   await tv.locator("#summary").waitFor();
   await Bun.sleep(5000);
+  await ana.evaluate(() => { Object.defineProperty(navigator, "canShare", { value: undefined }); }); // no system sheet: the poster is saved instead
   const saved = ana.waitForEvent("download");
   await ana.click("#shareParty");
   await (await saved).saveAs(`${SHOTS}/party-poster.png`);

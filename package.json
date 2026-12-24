@@ -4,12 +4,11 @@
   "type": "module",
   "scripts": {
     "build": "vite build -c web/vite.config.ts",
-    "check": "tsc -p worker && svelte-check --workspace web --tsconfig web/tsconfig.json && bun test",
+    "check": "tsc -p worker && tsc -p tests && (cd web && svelte-check --tsconfig tsconfig.json) && bun test",
     "dev": "vite build -c web/vite.config.ts && wrangler dev",
     "e2e": "bun tests/e2e.ts"
   },
   "dependencies": {
-    "qrcode": "^1.5.4",
     "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
@@ -17,7 +16,6 @@
     "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/bun": "^1.5.0",
-    "@types/qrcode": "^1.5.6",
     "axe-core": "^4.14.1",
     "node-turn": "^0.0.6",
     "playwright-core": "^1.66.1",

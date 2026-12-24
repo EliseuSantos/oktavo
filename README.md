@@ -9,7 +9,7 @@ bun install
 bun run dev
 ```
 
-Abra `http://localhost:4321/tv` na tela grande e leia o QR com celulares na mesma rede Wi-Fi.
+Abra `http://localhost:8787/tv`. O celular só libera o microfone em `https` ou em `localhost`; para cantar por outro aparelho é preciso publicar.
 
 ## Como funciona
 
@@ -20,10 +20,10 @@ Abra `http://localhost:4321/tv` na tela grande e leia o QR com celulares na mesm
 - Dá para testar o microfone antes da vez; ele só vai ao ar quando a vez chega.
 - No celular há três abas: Palco, Músicas e Fila. "Suas músicas" guarda no aparelho o que a pessoa já cantou.
 - Depois da votação, a TV revela a nota em tela cheia e mostra as três melhores médias.
-- As salas ficam gravadas em `dados/` (ou na pasta de `DADOS`): reiniciar o servidor não encerra as festas. O arquivo tem chaves de acesso; não compartilhe.
+- Cada sala é um Durable Object com o próprio armazenamento: publicar uma versão nova não encerra as festas. Salas sem uso se apagam sozinhas.
 - Quem comanda pode passar o comando, tirar pessoas e encerrar a festa, com resumo na TV e no celular.
 
-**Recarregar ou fechar a aba:** TV e celular guardam a festa no aparelho por 6 horas e voltam sozinhos ao recarregar. Quem cai tem 6 segundos (`GRACA_MS`) antes de contar como ausente. Se o navegador bloquear o som, a TV segue muda até alguém tocar na tela ou apertar uma tecla.
+**Recarregar ou fechar a aba:** TV e celular guardam a festa no aparelho por 6 horas e voltam sozinhos ao recarregar. Quem cai tem 6 segundos (`GRACE_MS`) antes de contar como ausente. Se o navegador bloquear o som, a TV segue muda até alguém tocar na tela ou apertar uma tecla.
 
 ## Microfone e festa à distância
 
@@ -34,8 +34,8 @@ Abra `http://localhost:4321/tv` na tela grande e leia o QR com celulares na mesm
 - Quem canta com o vídeo no próprio celular deve usar fone.
 - Quem está no palco (e o anfitrião) regula os volumes da voz e da música, que valem para todas as telas.
 - Limite de 20 telas por sala, porque o celular envia a voz para cada uma.
-- Se a ligação direta não fechar (redes diferentes, 4G), a voz passa pelo próprio servidor, com mais atraso (cerca de 10 ms no teste local, mais a distância até o servidor) e cerca de 200 kbps por tela. Um servidor TURN é opcional: `TURN_URL` e `TURN_SECRET`.
-- O servidor registra linhas `voz …` no log quando a ligação direta fecha ou falha.
+- Na mesma sala a voz vai em pacotes de 10 ms, comprimidos 4×, cada um com uma cópia do anterior para cobrir perdas. Para outras casas vai em Opus a 96 kbps.
+- Se a ligação direta não fechar (redes diferentes, 4G), a voz passa pelo Cloudflare TURN. Sem as chaves dele, só funciona a ligação direta.
 
 ## Tamanhos de tela
 
@@ -46,40 +46,39 @@ Abra `http://localhost:4321/tv` na tela grande e leia o QR com celulares na mesm
 
 ## Configuração
 
-Copie `.env.example` para `.env`. Com `YOUTUBE_API_KEY` a busca por nome aparece no celular; sem ela, as músicas entram por link. Em produção, defina `PUBLIC_URL`.
+Tudo é opcional e vai como segredo do Worker (`wrangler secret put NOME`):
+
+- `YOUTUBE_API_KEY`: busca por nome no celular. Sem ela, as músicas entram por link.
+- `TURN_KEY_ID` e `TURN_KEY_API_TOKEN`: caminho reserva da voz.
 
 ## Testes
 
-- `bun test`: regras e servidor.
-- `bun run e2e`: festa completa no Chrome instalado, com microfone e player simulados. As fotos vão para a pasta de `FOTOS`.
-
-- `bun run som`: atraso da voz e sincronia com a música, com rede boa e ruim.
-- `bun run sincronia`: todos no mesmo ponto do vídeo, com aparelhos lentos, hora errada, pausa e troca de tela.
-- `bun run youtube`: a mesma ideia com o player real (precisa de internet).
-- `bun testes/iphone.ts`: abre o Oktavo local no Safari do simulador de iPhone, com um tom no lugar do microfone, e deixa comandar a página pelo terminal. O player do YouTube não carrega no simulador; vídeo no iPhone só se confirma em aparelho.
-- `bun run carga`: 10 salas com 20 telas cada.
-
-O plano de melhorias está em `PRODUTO.md`.
+- `bun run check`: tipos, regras, salas num Worker de verdade e tratamento da voz.
+- `bun run build` antes dos testes abaixo, que usam o Chrome instalado, com microfone e player simulados. As fotos vão para a pasta de `SHOTS`.
+- `bun run e2e`: festa completa; aceita um cenário (`party`, `host`, `duet`, `homes`, `photo`, `score`, `restart`, `reload`, `stuck`). `BLOCK_SOUND=1 bun tests/e2e.ts blockedSound` imita a TV que bloqueia som.
+- `bun tests/sound.ts`: atraso da voz direta, pelo TURN e com perda.
+- `bun tests/sync.ts`: todos no mesmo ponto do vídeo, com aparelhos lentos, hora errada, anúncio e pausa.
+- `bun tests/screens.ts`: acessibilidade e tamanhos de tela. `bun tests/motion.ts`: fluidez.
+- `bun tests/youtube.ts`: sincronia com o player real (precisa de internet).
 
 ## Código
 
-- `src/sala.ts`: regras da festa (testes em `sala.test.ts`)
-- `src/server.ts`: HTTP, WebSocket e QR
-- `src/youtube.ts`: links, títulos e busca
-- `public/palco.js`: vídeo sincronizado e voz recebida; `public/mic.js`: voz enviada
-- `public/`: telas, em HTML, CSS e JS sem build
+- `shared/protocol.ts`: mensagens entre telas e servidor.
+- `worker/party.ts`: regras da festa. `worker/room.ts`: a sala (Durable Object). `worker/index.ts`: rotas.
+- `web/src/tv`, `web/src/phone`, `web/src/home`: telas em Svelte 5.
+- `web/src/lib/audio`: microfone, pacotes, fila e tratamento da voz. `web/src/lib/stage`: vídeo sincronizado e vozes recebidas.
 
 ## Design
 
-O tema é um palco de veludo. Tudo parte dos tokens no começo de [public/estilo.css](public/estilo.css).
+O tema é um palco de veludo. Tudo parte dos tokens no começo de [web/src/styles/app.css](web/src/styles/app.css).
 
-- **Cor:** `--noite` e `--vinho` são a sala, `--veludo` a cortina, `--luz` o texto e o foco, `--brasa` só a ação principal.
+- **Cor:** `--night` e `--wine` são a sala, `--velvet` a cortina, `--light` o texto e o foco, `--ember` só a ação principal.
 - **Letra:** Bodoni Moda itálica para nomes, títulos e números; Familjen Grotesk para o resto.
-- **Botões:** um `.forte` por tela; os outros usam `--veu`.
-- **Movimento:** `--toque` para resposta, `--passo` para entradas, `--cena` para a cortina. Só `transform` e `opacity` se movem, e "reduzir movimento" desliga tudo.
-- **Emblemas:** `SELOS` em `public/comum.js` tem os 12 desenhos e a cor de cada um. Essa cor identifica a pessoa na voz, na luz da plateia e nas reações.
-- **Cartaz:** `public/cartaz.js` desenha a imagem no próprio aparelho; nada é enviado ao servidor.
-- **Cortina:** `data-fase` no `body` decide se ela emoldura, fecha ou abre. `bun run movimento` mede a fluidez.
+- **Botões:** um `.primary` por tela; os outros usam `--veil`.
+- **Movimento:** `--tap` para resposta, `--step` para entradas, `--scene` para a cortina. Só `transform` e `opacity` se movem, e "reduzir movimento" desliga tudo.
+- **Emblemas:** `BADGES` em `web/src/lib/ui/badges.ts` tem os 12 desenhos e a cor de cada um. Essa cor identifica a pessoa na voz, na luz da plateia e nas reações.
+- **Cartaz:** `web/src/phone/poster.ts` desenha a imagem no próprio aparelho; nada é enviado ao servidor.
+- **Cortina:** `data-phase` no `body` decide se ela emoldura, fecha ou abre. `bun tests/motion.ts` mede a fluidez.
 
 ## Vídeo de apresentação
 O resultado é `video/oktavo.mp4`. Para refazer, com `P` sendo uma pasta temporária (precisa de ffmpeg, numpy e scipy):
@@ -88,19 +87,16 @@ python3 video/trilha.py $P/bruta.wav && ffmpeg -y -i $P/bruta.wav -af loudnorm=I
 bun video/gravar.ts $P
 bun video/montar.ts $P video/oktavo.mp4
 ```
-`gravar.ts` faz uma festa de verdade no Chrome com quatro câmeras; só o clipe, os nomes das músicas e as vozes são simulados. Letra, melodia e desenho do clipe são originais (`musica.json`, `clipe.js`). `montar.html` guarda o roteiro: tempos, posições e frases. `--provas 5,20` gera quadros soltos.
+`gravar.ts` grava a versão anterior, da branch `main`. Ele faz uma festa de verdade no Chrome com quatro câmeras; só o clipe, os nomes das músicas e as vozes são simulados. Letra, melodia e desenho do clipe são originais (`musica.json`, `clipe.js`). `montar.html` guarda o roteiro: tempos, posições e frases. `--provas 5,20` gera quadros soltos.
 
 `VARIANTE=blackbird` em `gravar.ts` troca a música da festa por "Blackbird", com clipe sem letra; `TRILHA=arquivo.wav` em `montar.ts` escolhe o áudio, e `trilha.py saida.wav --so-efeitos` gera só aplausos e cortina. O resultado, `video/oktavo-blackbird.mp4`, usa uma gravação comercial: é para uso particular, a menos que haja licença.
 
 ## Publicação
 
-No ar em https://oktavo.eliseu.dev. O `Dockerfile` monta a imagem; as festas em andamento sobrevivem à troca de versão.
-
-- Conferir depois de publicar: `ENDERECO=https://oktavo.eliseu.dev bun testes/publico.ts`.
-- Variáveis: `PUBLIC_URL`, `CONFIAR_PROXY`, `DADOS`, `YOUTUBE_API_KEY`, `TURN_URL` e `TURN_SECRET`, `CONEXOES_POR_IP`, `DIAGNOSTICO`.
+O que está em https://oktavo.eliseu.dev ainda é a versão anterior, da branch `main`. Esta branch publica com `bun run build && wrangler deploy`, depois de `wrangler login`.
 
 ## TVs e fotos
 
-- O navegador da TV LG testada é o Chrome 87: `public/base.js` completa o que falta e envia os erros da página ao registro do servidor (`docker logs oktavo`).
+- O navegador da TV LG testada é o Chrome 87: `web/public/boot.js` completa o que falta e envia os erros da página ao registro do Worker.
 - Se a TV bloqueia vídeo com som, o palco começa mudo e pede OK no controle. Cada tela também registra por que o vídeo parou e por qual caminho a voz chegou.
-- A foto é reduzida a 320 px no celular, fica em `dados/fotos` e some com a pessoa ou a sala.
+- A foto é reduzida a 320 px no celular, fica no armazenamento da sala e some com a pessoa ou a sala.
