@@ -35,6 +35,7 @@ Abra `http://localhost:8787/tv`. O celular só libera o microfone em `https` ou 
 - Quem está no palco (e o anfitrião) regula os volumes da voz e da música, que valem para todas as telas.
 - Limite de 20 telas por sala, porque o celular envia a voz para cada uma.
 - Na mesma sala a voz vai em pacotes de 10 ms, comprimidos 4×, cada um com uma cópia do anterior para cobrir perdas. Para outras casas vai em Opus a 96 kbps.
+- Celular perto do alto-falante: `loop-guard.ts` estima quanto do som volta para o microfone, limita o volume da voz antes do apito e cala o eco nas pausas. Longe do alto-falante, a voz não muda.
 - Se a ligação direta não fechar (redes diferentes, 4G), a voz passa pelo Cloudflare TURN. Sem as chaves dele, só funciona a ligação direta.
 
 ## Tamanhos de tela

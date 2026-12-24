@@ -130,3 +130,27 @@ test("queue: with spikes that keep coming back, it stops cutting", () => {
   const r = playQueue(spiky, noLoss);
   expect(r.missesAtEnd).toBeLessThan(3);
 });
+
+/** Syllables of a voice whose own sound comes back from the speaker 110 ms later, `path` times as loud. */
+function loop(path: number, guarded: boolean, seconds = 12, held = false) {
+  const t = new VoiceTreatment(RATE), n = seconds * RATE, out = new Float32Array(n), delay = Math.round(0.11 * RATE);
+  if (!guarded) t.guard.hear = () => {};
+  let pauses = 0, voiced = 0, inPause = 0, inVoice = 0;
+  for (let i = 0; i < n; i++) {
+    const s = i / RATE, phrase = held ? s % 7 < 6 : s % 2.4 < 1.7, syllable = held ? 1 : Math.max(0, Math.sin(2 * Math.PI * 3.1 * s)) ** 0.5;
+    const back = i > delay ? out[i - delay]! * path : 0;
+    out[i] = t.process((phrase ? voice(i, 0.05) * syllable : 0) + back);
+    if (s < 5) continue;
+    if (phrase) { voiced++; inVoice += out[i]! ** 2; } else if (s % 2.4 > 2) { pauses++; inPause += out[i]! ** 2; } // the pause, after the first return
+  }
+  const db = (sum: number, count: number) => 10 * Math.log10(sum / Math.max(1, count) + 1e-12);
+  return { pause: db(inPause, pauses), voice: db(inVoice, voiced) };
+}
+test("a phone next to the speaker does not keep ringing in the pauses", () => {
+  const before = loop(0.12, false), now = loop(0.12, true);
+  expect(now.pause).toBeLessThan(before.pause - 12);
+  expect(now.voice - now.pause).toBeGreaterThan(20);
+});
+test("away from the speaker, and on long notes, the voice comes out exactly as before", () => {
+  for (const held of [false, true]) expect(Math.abs(loop(0.004, true, 12, held).voice - loop(0.004, false, 12, held).voice)).toBeLessThan(0.5);
+});
