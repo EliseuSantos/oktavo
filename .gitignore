@@ -12,3 +12,6 @@ publicar.sh
 *.local.md
 dist/
 .wrangler/
+# screenshots sent in conversation
+/*.png
+docs-shots/
