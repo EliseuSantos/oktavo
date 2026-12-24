@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { createFeedbackDetector } from "./feedback-detector";
 import { JitterQueue } from "./jitter-queue";
+import { blockSamples, PacketDecoder, PacketEncoder } from "./packet";
 import { VoiceTreatment } from "./treatment";
 
 const RATE = 48000;
@@ -93,4 +94,22 @@ test("queue: a TV pulling 43 ms at once does not keep missing", () => {
   }
   expect(f.misses - midway).toBe(0);
   expect((f.filled / RATE) * 1000).toBeLessThan(40);
+});
+
+test("packets: half the size of raw sound, clean, and a lost one comes back from its copy", () => {
+  for (const rate of [48000, 44100]) {
+    const n = blockSamples(rate), encoder = new PacketEncoder(rate), decoder = new PacketDecoder(), queue = new JitterQueue(rate);
+    let signal = 0, noise = 0;
+    for (let k = 0; k < 300; k++) {
+      const samples = Int16Array.from({ length: n }, (_, i) => voice(k * n + i, 0.4) * 32767), packet = encoder.encode(samples);
+      expect(packet.byteLength).toBeLessThan(n * 2 * 0.55);
+      if (k > 5) decoder.block(packet, rate, 0).forEach((y, i) => { signal += samples[i]! ** 2; noise += (y - samples[i]!) ** 2; });
+      if (k % 10 === 3) continue; // lost
+      const { sequence } = decoder.header(packet);
+      if (queue.lacks(sequence - 1)) queue.push(sequence - 1, decoder.block(packet, rate, 1), rate);
+      queue.push(sequence, decoder.block(packet, rate, 0), rate);
+    }
+    expect(10 * Math.log10(signal / noise)).toBeGreaterThan(35);
+    expect(queue.lost).toBe(0);
+  }
 });

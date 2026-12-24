@@ -18,5 +18,10 @@
   ],
   "exclude": [
     "**/*.test.ts"
+  ],
+  "contentMappers": [
+    {
+      "package": "@sveltejs/ts-content-mapper"
+    }
   ]
 }

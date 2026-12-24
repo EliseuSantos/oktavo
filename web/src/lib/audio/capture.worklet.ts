@@ -1,13 +1,13 @@
-// Microphone side: measures the volume and, when a screen is in the same room, cuts the voice into raw 10 ms packets.
-import { encodePacket } from "./packet";
+// Microphone side: measures the volume and, when a screen is in the same room, cuts the voice into 10 ms packets.
+import { blockSamples, PacketEncoder } from "./packet";
 
 export type CaptureMessage = { packet: ArrayBuffer } | { peak: number };
 
 class Capture extends AudioWorkletProcessor {
-  private readonly chunk = new Int16Array(Math.round(sampleRate / 100));
+  private readonly chunk = new Int16Array(blockSamples(sampleRate));
+  private readonly encoder = new PacketEncoder(sampleRate);
   private readonly meterEvery = Math.round(sampleRate / 50);
   private filled = 0;
-  private sequence = 0;
   private raw = false;
   private peak = 0;
   private metered = 0;
@@ -27,7 +27,7 @@ class Capture extends AudioWorkletProcessor {
       if (!this.raw) continue;
       chunk[this.filled++] = Math.max(-1, Math.min(1, x)) * 32767;
       if (this.filled === chunk.length) {
-        const packet = encodePacket(this.sequence++, sampleRate, chunk);
+        const packet = this.encoder.encode(chunk);
         this.port.postMessage({ packet } satisfies CaptureMessage, [packet]);
         this.filled = 0;
       }

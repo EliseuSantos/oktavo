@@ -29,6 +29,9 @@ export class JitterQueue {
 
   get filled() { return this.write - this.read; }
 
+  /** Whether that packet is still missing and in time to be played. */
+  lacks(sequence: number) { return this.sequence >= 0 && sequence > this.sequence; }
+
   push(sequence: number, samples: Int16Array, sourceRate: number) {
     const missing = this.sequence < 0 ? 0 : (sequence - this.sequence - 1) | 0;
     if (missing < 0 && missing > -500) return; // too late to be useful

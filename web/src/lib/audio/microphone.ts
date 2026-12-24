@@ -1,18 +1,18 @@
 // The singer's microphone: one direct connection to every screen of the party.
-// The screen in the same room gets raw audio through a data channel; distant ones get Opus.
+// The screen in the same room gets 10 ms packets through a data channel; distant ones get Opus.
 import type { ClientMessage, Hearing, IceServer, ServerMessage, SignalData } from "../../../../shared/protocol";
 import { setAudioSession } from "../platform";
 import type { CaptureMessage } from "./capture.worklet";
 import captureUrl from "./capture.worklet.ts?worker&url";
 
 type Listener = { cid: string; mine: boolean };
-type Peer = { pc: RTCPeerConnection; attempt: number; near: boolean; channel?: RTCDataChannel; sender?: RTCRtpSender; queued: RTCIceCandidateInit[]; answered: boolean };
+type Peer = { pc: RTCPeerConnection; attempt: number; near: boolean; channel?: RTCDataChannel; sender?: RTCRtpSender; queued: RTCIceCandidateInit[]; answered: boolean; skipped: boolean };
 type Feedback = Hearing & { at: number; heardAt: number };
 export type Microphone = ReturnType<typeof createMicrophone>;
 
 const RETRY_DELAY = 10_000;
 /** More than this waiting to leave means a congested network: losing a packet beats delaying every one. */
-const MAX_BUFFERED = 6000;
+const MAX_BUFFERED = 3000, PRESSURE = 400;
 const AUDIBLE = 0.004;
 /** Tuned for singing instead of a phone call. In-band FEC stays off: under loss it pushes Opus into its speech mode. */
 const forSinging = (sdp: string) =>
@@ -38,7 +38,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     node.port.onmessage = ({ data }: MessageEvent<CaptureMessage>) => {
       if (source !== stream) return;
       if ("peak" in data) { level = Math.max(data.peak, level * 0.8); return; }
-      for (const { channel } of peers.values()) if (channel?.readyState === "open" && channel.bufferedAmount < MAX_BUFFERED) channel.send(data.packet);
+      for (const peer of peers.values()) sendPacket(peer, data.packet);
     };
     capture = node;
     updateRoute();
@@ -46,11 +46,21 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     void ctx.resume();
   }
 
+  /** Under pressure sends every other packet: the copy each one carries covers the one left out, at half the traffic. */
+  function sendPacket(peer: Peer, packet: ArrayBuffer) {
+    const { channel } = peer;
+    if (channel?.readyState !== "open") return;
+    const waiting = channel.bufferedAmount;
+    if (waiting > MAX_BUFFERED || (waiting > PRESSURE && !peer.skipped)) { peer.skipped = true; return; }
+    peer.skipped = false;
+    channel.send(packet);
+  }
+
   /** Raw packets flow only while a nearby screen takes them, and then Opus to that screen is wasted airtime. */
   function updateRoute() {
     let raw = false;
-    for (const { channel, sender } of peers.values()) {
-      const open = channel?.readyState === "open" && Boolean(capture);
+    for (const peer of peers.values()) {
+      const { sender, channel } = peer, open = channel?.readyState === "open" && capture !== null;
       raw ||= open;
       const track = open ? null : (stream?.getAudioTracks()[0] ?? null);
       if (sender && sender.track !== track) sender.replaceTrack(track).catch(() => {});
@@ -76,7 +86,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     closePeer(cid);
     if (!stream || !ice) return;
     const pc = new RTCPeerConnection({ iceServers: ice });
-    const peer: Peer = { pc, attempt: ++attempts, near: mine, queued: [], answered: false };
+    const peer: Peer = { pc, attempt: ++attempts, near: mine, queued: [], answered: false, skipped: false };
     peers.set(cid, peer);
     const current = () => peers.get(cid) === peer;
     if (mine) {

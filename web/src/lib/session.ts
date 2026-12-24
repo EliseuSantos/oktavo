@@ -1,6 +1,7 @@
 // The party this device belongs to. Survives a reload, a closed tab and going back to the start; lasts 6 hours.
 export type TvSession = { code: string; token: string };
-export type PhoneSession = { code: string; name: string };
+/** `screen`: the one the person stands in front of, or null when watching on the phone. */
+export type PhoneSession = { code: string; screen: string | null };
 type Sessions = { tv: TvSession; phone: PhoneSession };
 
 const TTL = 6 * 3_600_000;

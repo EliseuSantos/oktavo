@@ -3,16 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun --watch src/server.ts",
-    "start": "bun src/server.ts",
-    "test": "bun test",
-    "e2e": "bun testes/e2e.ts",
-    "som": "bun testes/som.ts",
-    "carga": "bun testes/carga.ts",
-    "sincronia": "bun testes/sincronia.ts",
-    "youtube": "bun testes/youtube.ts",
-    "telas": "bun testes/telas.ts",
-    "movimento": "bun testes/movimento.ts"
+    "build": "vite build -c web/vite.config.ts",
+    "check": "tsc -p worker && svelte-check --workspace web --tsconfig web/tsconfig.json && bun test",
+    "dev": "vite build -c web/vite.config.ts && wrangler dev",
+    "e2e": "bun tests/e2e.ts"
   },
   "dependencies": {
     "qrcode": "^1.5.4",
@@ -20,10 +14,12 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@types/bun": "^1.5.0",
     "@types/qrcode": "^1.5.6",
     "axe-core": "^4.14.1",
+    "node-turn": "^0.0.6",
     "playwright-core": "^1.66.1",
     "svelte": "^5.63.0",
     "svelte-check": "^4.8.2",
