@@ -31,11 +31,17 @@
     else onYouTube = text; // takes the search ready to YouTube and receives the link on the way back
   }
   async function sing(title: string, artist: string) {
-    party.query = `${title} ${artist}`;
+    party.query = `${title} ${artist}`.trim();
     await tick();
     form.requestSubmit();
     field.scrollIntoView({ block: "center" });
   }
+  $effect(() => {
+    const text = party.wanted;
+    if (!text) return;
+    party.wanted = "";
+    void sing(text, "");
+  });
   async function paste() {
     let text: string;
     try { text = await navigator.clipboard.readText(); } catch { return party.say("Cole o link no campo aí em cima."); }

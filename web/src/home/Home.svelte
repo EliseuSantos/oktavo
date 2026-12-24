@@ -43,7 +43,7 @@
     <form id="join" onsubmit={submit}>
       <label for="code">Já tem uma sala aberta? Digite o código da TV.</label>
       <div class="row">
-        <input id="code" class="code-input" bind:value={code} maxlength="5" minlength="5" pattern="[A-Za-z0-9]{'{5}'}" title="5 letras ou números" autocomplete="off" autocapitalize="characters" required />
+        <input id="code" class="code-input" bind:value={code} placeholder="Ex.: K7PQ2" maxlength="5" minlength="5" pattern="[A-Za-z0-9]{'{5}'}" title="5 letras ou números" autocomplete="off" autocapitalize="characters" required />
         <button>Entrar</button>
       </div>
       <button name="screen">Usar este aparelho como TV da sala</button>

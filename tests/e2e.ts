@@ -241,6 +241,20 @@ const scenarios: Record<string, () => Promise<void>> = {
       t.ok((await fetch(t.base + url)).status === 404, "removing the photo returns to the badge and deletes the file");
     });
   },
+  async quick() {
+    const t = await environment("quick", 4414, SHOTS);
+    await t.run(async () => {
+      const { code } = await t.tv({ width: 1280, height: 720 });
+      const ana = await t.person("Ana", code);
+      const first = ana.locator("#quickPicks button").first(), title = (await first.locator("b").textContent())!;
+      await first.click();
+      await ana.locator("#tabSongs.active").waitFor();
+      await ana.locator("#openYouTube, #results").first().waitFor();
+      t.ok((await ana.inputValue("#q")).startsWith(title), "one tap on a blank stage goes straight to looking for that song");
+      await t.request(ana, BUNNY);
+      t.ok(!(await ana.locator("#quickPicks").isVisible()), "with a song on the way, the suggestions leave the stage");
+    });
+  },
   async score() {
     const t = await environment("score", 4411, SHOTS);
     await t.run(async () => {

@@ -97,6 +97,9 @@ progress::-moz-progress-bar { background: currentColor; }
 .request > div:not(.actions) { flex: 1 1 60% !important; }
 .request .actions { flex: 1 1 100% !important; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* the song is the content; what can be done with it stays quiet, aligned under the title */
+.request .actions { padding-left: calc(2.5rem + 12px); }
+.request .actions button { background: none; box-shadow: inset 0 0 0 1px var(--line); padding-inline: 14px; font-size: .875rem; }
 
 /* badge: each person's medal, in the colour of their spotlight gel */
 .badge { flex: none; display: inline-block; width: 2.5rem; }
@@ -124,7 +127,7 @@ progress::-moz-progress-bar { background: currentColor; }
 @keyframes sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
 
 /* notices come from above, without covering the controls */
-.toast { position: fixed; z-index: 20; top: calc(12px + env(safe-area-inset-top)); left: 50%; width: max-content; max-width: min(440px, 76vw); transform: translateX(-50%); background: var(--light); color: var(--ink); border-radius: 26px; padding: 13px 22px; font-weight: 700; text-align: center; box-shadow: 0 10px 30px #1207; animation: drop .5s var(--spring); }
+.toast { position: fixed; z-index: 20; top: calc(70px + env(safe-area-inset-top)); left: 50%; width: max-content; max-width: min(440px, 76vw); transform: translateX(-50%); background: var(--light); color: var(--ink); border-radius: 26px; padding: 13px 22px; font-weight: 700; text-align: center; box-shadow: 0 10px 30px #1207; animation: drop .5s var(--spring); }
 @keyframes drop { from { transform: translate(-50%, -140%); } }
 .notice { background: var(--petal); color: var(--ink); font-weight: 700; padding: 12px 20px; border-radius: 26px; animation: enter var(--step) var(--ease-out); }
 
@@ -197,6 +200,9 @@ dialog .primary:focus-visible { outline-color: var(--ink); }
 #inside:has(#screen:not([hidden])) .stage .scenery, .on-stage .stage .scenery { display: none; }
 .stage .row > button { flex: 1; }
 .support { flex-wrap: wrap; }
+/* skipping alone is a way out, not an invitation */
+.stage #commands > button:only-child { flex: none; margin-inline: auto; background: none; color: var(--support); }
+.quick { text-align: left; margin-top: 6px; } .quick h2 { font-size: 1rem; color: var(--support); }
 .row:not(:has(> :not([hidden]))) { display: none; }
 .deadline { font-weight: 700; font-variant-numeric: tabular-nums; }
 #voice { display: grid; gap: 10px; }
@@ -303,6 +309,7 @@ body:not(.on-stage) #mic:not(.primary) { background: none; color: var(--support)
 /* tablet and computer: everything in sight */
 @media (min-width: 900px) {
   .phone { max-width: 1240px; }
+  .quick { display: none; } /* the songs are already beside the stage */
   #door, #gone { max-width: 520px; width: 100%; margin-inline: auto; }
   .toast { top: 20px; }
   body:not(.on-stage) #inside { grid-template-columns: 1.15fr 1fr .9fr; align-items: start; column-gap: 44px; }

@@ -6,6 +6,7 @@
   import Scenery from "../lib/ui/Scenery.svelte";
   import VoiceRibbon from "../lib/ui/VoiceRibbon.svelte";
   import MyPoster from "./MyPoster.svelte";
+  import { THEMES } from "./ideas";
   import { useParty, vibrate } from "./party.svelte";
   import PartySummary from "./PartySummary.svelte";
   let { choosePartner }: { choosePartner: (song: SongView) => void } = $props();
@@ -23,6 +24,14 @@
   const micHint = $derived(!party.canRecord ? "O microfone só abre em endereço https."
     : party.screen === null ? "Use fone de ouvido, para a música não vazar na sua voz." : "Se a TV apitar, afaste o celular dela.");
   const showMicHint = $derived(!party.canRecord || party.micOpen || (party.myTurn && party.screen === null));
+
+  // A blank stage is the hardest moment: three songs everybody knows, a different trio each visit.
+  const QUICK = 3, everybodyKnows = THEMES[0]![1], firstPick = Math.floor(Math.random() * everybodyKnows.length);
+  const quickPicks = Array.from({ length: QUICK }, (_, k) => everybodyKnows[(firstPick + k) % everybodyKnows.length]!);
+  function pick(title: string, artist: string) {
+    party.wanted = `${title} ${artist}`;
+    party.goTo("Songs");
+  }
 
   const turn = $derived(room.queue.findIndex((s) => party.sings(s)));
   const ahead = $derived(turn + (song ? 1 : 0));
@@ -74,7 +83,15 @@
         <p id="song">{song?.title ?? "O palco está esperando por você."}</p>
       </div>
       {#if phase === "calling" || phase === "voting"}<p id="deadline" class="deadline">{phase === "calling" ? `Começa sozinho em ${seconds} s` : `${seconds} s para votar`}</p>{/if}
-      {#if !song}<button id="goToSongs" class="primary" data-icon="note" onclick={() => party.goTo("Songs")}>Escolher música</button>{/if}
+      {#if !song}
+        <button id="goToSongs" class="primary" data-icon="note" onclick={() => party.goTo("Songs")}>Escolher música</button>
+        <div id="quickPicks" class="quick">
+          <h2>Ou comece por uma destas</h2>
+          <ul class="ideas">
+            {#each quickPicks as [title, artist], n (title)}<li><button style:--n={n} onclick={() => pick(title, artist)}><b>{title}</b><span>{artist}</span></button></li>{/each}
+          </ul>
+        </div>
+      {/if}
       {#if party.onStage}
         <div id="liveInfo">
           <progress id="time" max="1" value={party.progress} aria-label="Andamento da música"></progress>
@@ -97,6 +114,9 @@
           </div>
           <p class="spread muted"><span>Valeu a tentativa</span><span>Arrasou</span></p>
         </div>
+      {/if}
+      {#if phase === "singing" && !party.myTurn}
+        <button id="raise" class="raise" data-icon="light" onclick={() => { if (party.send({ t: "light", on: true })) vibrate(30); }}>Acender a luz</button>
       {/if}
       <div id="voice">
         {#if party.micOpen}<VoiceRibbon id="waves" read={readMic} />{/if}
@@ -122,9 +142,6 @@
         </div>
       {/if}
     </section>
-  {/if}
-  {#if phase === "singing" && !party.myTurn}
-    <button id="raise" class="raise" data-icon="light" onclick={() => { if (party.send({ t: "light", on: true })) vibrate(30); }}>Acender a luz</button>
   {/if}
   <MyPoster />
   {#if room.ended}<PartySummary />{/if}

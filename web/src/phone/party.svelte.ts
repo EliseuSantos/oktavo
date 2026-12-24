@@ -55,6 +55,8 @@ export class PhoneParty {
   busy = $state<string | null>(null);
   results = $state.raw<Video[] | null>(null);
   query = $state("");
+  /** A suggestion tapped outside the songs tab, for that tab to look up. */
+  wanted = $state("");
   progress = $state(0);
   remaining = $state("");
 
