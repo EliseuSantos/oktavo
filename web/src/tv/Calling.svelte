@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import { DARES } from "../../../shared/dares";
   import type { PersonView, SongView } from "../../../shared/protocol";
   import { prefersReducedMotion } from "../lib/platform";
   import Badge from "../lib/ui/Badge.svelte";
@@ -7,6 +8,7 @@
   let { song, people, origin, seconds }: { song: SongView; people: PersonView[]; origin: DOMRect | null; seconds: number } = $props();
 
   let badges: HTMLElement;
+  const dare = $derived(song.dare == null ? undefined : DARES[song.dare]);
   const invited = $derived(song.invited && people.find((p) => p.id === song.invited)?.name);
   /** The name goes up letter by letter, in sequence. */
   const words = $derived.by(() => { let n = 0; return song.name.split(" ").map((word) => [...word].map((letter) => ({ letter, n: n++ }))); });
@@ -24,13 +26,14 @@
   });
 </script>
 
-<section id="calling">
+<section id="calling" class={{ dared: dare }}>
   <p>Agora no palco</p>
   <div id="stageBadges" class="badges" aria-hidden="true" bind:this={badges}>{#each song.faces as face, i (i)}<Badge {face} />{/each}</div>
   {#key song.name}
     <h1 id="singer" aria-label={song.name}>{#each words as word, w}{w ? " " : ""}<span>{#each word as { letter, n }}<i style:--n={n}>{letter}</i>{/each}</span>{/each}</h1>
   {/key}
   <p class="song" id="song">{song.title}</p>
-  <p id="instruction">{invited ? `${invited}, aceite o convite no seu celular` : song.partner ? "Liguem os dois microfones" : "Pegue o celular e ligue o microfone"}</p>
+  {#if dare}{#key dare}<p id="dare" class="dare"><span>Desafio</span>{dare}</p>{/key}{/if}
+  <p id="instruction" hidden={Boolean(dare)}>{invited ? `${invited}, aceite o convite no seu celular` : song.partner ? "Liguem os dois microfones" : "Pegue o celular e ligue o microfone"}</p>
   <Timer {seconds} giant />
 </section>

@@ -187,6 +187,7 @@ export class Room extends DurableObject<Env> {
     const who = conn.role === "tv" ? "tv" : conn.id!;
     switch (m.t) {
       case "start": return party.start(who);
+      case "dare": return party.dare(who);
       case "pause": return party.pause(who, Boolean(m.on));
       case "skip": return party.skip(who);
       case "remove": return party.remove(who, Number(m.key));
@@ -279,6 +280,7 @@ export class Room extends DurableObject<Env> {
     const notes = this.notes(ws), person = party.people.get(who);
     if (!person || !REACTIONS.includes(kind) || Date.now() - notes.reactedAt < 250) return;
     notes.reactedAt = Date.now();
+    party.applaud(who);
     this.sendTo((c) => Boolean(c.isScreen) || party.sings(c.id), { t: "reaction", kind, name: person.name, badge: person.badge });
   }
 

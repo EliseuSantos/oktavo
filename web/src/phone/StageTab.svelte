@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { DARES } from "../../../shared/dares";
   import type { SongView, Volumes } from "../../../shared/protocol";
   import Badge from "../lib/ui/Badge.svelte";
   import { colorOf } from "../lib/ui/badges";
@@ -19,6 +20,7 @@
     singing: room.paused ? "Em pausa" : "Cantando agora",
     voting: party.myTurn ? "A plateia está votando" : room.myVote ? "Nota enviada" : "Que nota merece?",
   }[phase]);
+  const dare = $derived(song?.dare == null ? undefined : DARES[song.dare]);
   const canStart = $derived(phase === "calling" && (party.myTurn || party.isHost));
   const mixing = $derived(phase === "singing" && (party.myTurn || party.isHost));
   const micHint = $derived(!party.canRecord ? "O microfone só abre em endereço https."
@@ -61,7 +63,7 @@
     if (!party.onStage) return;
     const read = () => {
       const lights = room.lights.length, heat = party.heat();
-      mood = lights ? (lights === 1 ? "Uma luz acesa para você" : `${lights} luzes acesas para você`) : heat > 0.65 ? "A plateia pegou fogo" : heat > 0.25 ? "Estão gostando" : "Chame a plateia";
+      mood = lights ? (lights === 1 ? "Uma luz acesa para você" : `${lights} luzes acesas para você`) : heat > 0.65 ? "A plateia pegou fogo" : heat > 0.65 ? "A plateia pegou fogo" : heat > 0.25 ? "Estão gostando" : party.applause ? (party.applause === 1 ? "1 aplauso até agora" : `${party.applause} aplausos até agora`) : "Chame a plateia";
     };
     read();
     const timer = setInterval(read, 1000);
@@ -101,6 +103,8 @@
       {#if canStart}
         <button id="start" class="primary" data-icon="mic" disabled={party.micOpening} onclick={() => party.startSinging()}>{party.micOpening ? "Abrindo microfone…" : party.micMissing ? "Ligar microfone e começar" : "Começar agora"}</button>
       {/if}
+      {#if dare && phase !== "voting"}{#key dare}<p id="dare" class="dare"><span>Desafio</span>{dare}</p>{/key}{/if}
+      {#if phase === "calling" && party.myTurn}<button id="drawDare" class="quiet" data-icon="dice" onclick={() => party.send({ t: "dare" })}>{dare ? "Sortear outro desafio" : "Sortear um desafio"}</button>{/if}
       {#if phase === "calling" && song}
         <div class="row support">
           {#if song.owner === party.me && party.here.length > 1}<button id="callPartner" data-icon="duo" onclick={() => choosePartner(song)}>{party.duetLabel(song)}</button>{/if}

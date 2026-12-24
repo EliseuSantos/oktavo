@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Awards from "../lib/ui/Awards.svelte";
   import { formatScore, songsSung } from "../lib/ui/format";
   import { useParty } from "./party.svelte";
   import { sharePoster } from "./share";
@@ -16,6 +17,7 @@
 <section id="summary">
   <h2 class="title">Festa encerrada</h2>
   <p id="summaryText" class="muted">{room.performed ? `${songsSung(room.performed)}.` : "Ninguém cantou desta vez."}</p>
+  <Awards history={room.history} people={room.people} />
   <ol id="summaryList" class="items">
     {#each room.history as h, i (i)}
       <li><div><p class="truncate">{h.title}</p><p class="muted">{h.name}</p></div>{#if h.score !== null}<b>{formatScore(h.score)}</b>{/if}</li>

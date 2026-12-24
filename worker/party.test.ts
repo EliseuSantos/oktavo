@@ -216,3 +216,49 @@ test("lights: only the audience, only during the song, and out at the end", () =
   p.finish(p.current!.key);
   expect(p.view().lights).toEqual([]);
 });
+
+test("applause: only the audience's reactions count, and the total goes with the score", () => {
+  const { p, ids: [a, b] } = setup("Ana", "Bia");
+  p.add(a, video("a1"));
+  p.applaud(b); // not singing yet
+  p.start(a);
+  for (let i = 0; i < 3; i++) p.applaud(b);
+  p.applaud(a); // the singer does not clap for herself
+  p.applaud("stranger");
+  p.finish(p.current!.key);
+  p.vote(b, 4);
+  expect(p.result).toMatchObject({ score: 4, applause: 3 });
+  expect(p.history[0]!.applause).toBe(3);
+  p.add(b, video("b1"));
+  p.start(b);
+  p.finish(p.current!.key);
+  p.vote(a, 5);
+  expect(p.result!.applause).toBe(0);
+});
+
+test("voting shows who has voted, never the vote", () => {
+  const { p, ids: [a, b, c] } = setup("Ana", "Bia", "Caio");
+  p.add(a, video("a1"));
+  p.start(a);
+  p.finish(p.current!.key);
+  p.vote(b, 2);
+  expect(p.view().voted).toEqual([b]);
+  p.vote(c, 5);
+  expect(p.view().voted).toEqual([]); // closed: the next round starts clean
+});
+
+test("dare: only a singer draws, only before the song, and drawing again changes it", () => {
+  const { p, ids: [a, b] } = setup("Ana", "Bia");
+  p.add(a, video("a1"));
+  p.dare(b);
+  expect(p.current!.dare).toBeNull();
+  p.dare(a);
+  const first = p.current!.dare;
+  expect(first).not.toBeNull();
+  for (let i = 0; i < 20; i++) { const before = p.current!.dare; p.dare(a); expect(p.current!.dare).not.toBe(before); }
+  p.start(a);
+  const kept = p.current!.dare;
+  p.dare(a);
+  expect(p.current!.dare).toBe(kept);
+  expect(p.view().current!.dare).toBe(kept);
+});

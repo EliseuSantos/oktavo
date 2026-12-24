@@ -1,7 +1,8 @@
 // The rules of a party: no network, no timers. The room calls `tick` when `deadline` is due.
+import { DARES } from "../shared/dares";
 import { BADGE_COUNT, type Face, type PartyView, type Performance, type Phase, type Result, type SongView, type Video } from "../shared/protocol";
 
-export type Song = Video & { key: number; owner: string; round: number; partner: string | null; invited: string | null };
+export type Song = Video & { key: number; owner: string; round: number; partner: string | null; invited: string | null; dare: number | null };
 export type Person = {
   id: string; token: string; name: string; badge: number;
   photo?: string; // version of the stored picture
@@ -13,6 +14,7 @@ export type Snapshot = {
   people: Person[]; host: string | null; queue: Song[]; current: Song | null; phase: Phase; paused: boolean;
   result: Result | null; history: Performance[]; performed: number; ended: boolean;
   lights: string[]; banned: string[]; votes: [string, number][]; nextKey: number; round: number; deadline: number;
+  applause?: number; // absent in rooms saved before it existed
 };
 
 export const QUEUE_LIMIT = 5;
@@ -47,6 +49,8 @@ export class Party {
   private lights = new Set<string>();
   private banned = new Set<string>();
   private votes = new Map<string, number>();
+  /** Reactions the audience sent to the song on stage. */
+  private applause = 0;
   private nextKey = 1;
   private round = 1;
 
@@ -154,7 +158,7 @@ export class Party {
     this.ended = false;
     // One slot per person per round; newcomers join the round in progress.
     const last = Math.max(person.lastRound, ...mine.map((s) => s.round));
-    this.queue.push({ ...video, key: this.nextKey++, owner, round: Math.max(this.round, last + 1), partner: null, invited: null });
+    this.queue.push({ ...video, key: this.nextKey++, owner, round: Math.max(this.round, last + 1), partner: null, invited: null, dare: null });
     this.sortQueue();
     if (this.phase === "idle") this.callNext();
     else this.changed();
@@ -221,6 +225,21 @@ export class Party {
     if (this.phase !== "calling") return;
     if (!this.sings(by)) this.requireHost(by);
     this.enter("singing");
+  }
+
+  /** A singer draws a stage dare while waiting to start; drawing again always changes it. */
+  dare(by: string) {
+    if (this.phase !== "calling" || !this.current || !this.sings(by)) return;
+    const previous = this.current.dare;
+    let next = Math.floor(Math.random() * (DARES.length - (previous === null ? 0 : 1)));
+    if (previous !== null && next >= previous) next++;
+    this.current.dare = next;
+    this.changed();
+  }
+
+  /** The audience reacted. Counted without telling everyone: the total shows with the score. */
+  applaud(by: string) {
+    if ((this.phase === "singing" || this.phase === "voting") && this.people.has(by) && !this.sings(by)) this.applause++;
   }
 
   pause(by: string, paused: boolean) {
@@ -290,6 +309,7 @@ export class Party {
       queue: this.queue.map((s) => this.songView(s)),
       result: this.result, history: this.history.slice(-HISTORY_SHOWN), performed: this.performed, ended: this.ended,
       lights: [...this.lights], votes: this.votes.size, voters: this.phase === "voting" ? this.voters().length : 0,
+      voted: [...this.votes.keys()],
       myVote: null, me: null, host: this.host,
       people: Array.from(this.people.values(), (p) => ({
         id: p.id, name: p.name, badge: p.badge, face: this.face(p), present: p.present, songs: p.scores.length, average: mean(p.scores),
@@ -299,9 +319,9 @@ export class Party {
   voteOf(id: string | undefined) { return (id && this.votes.get(id)) || null; }
 
   snapshot(): Snapshot {
-    const { code, host, queue, current, phase, paused, result, history, performed, ended, nextKey, round, deadline } = this;
+    const { code, host, queue, current, phase, paused, result, history, performed, ended, nextKey, round, deadline, applause } = this;
     return {
-      code, host, queue, current, phase, paused, result, history, performed, ended, nextKey, round, deadline,
+      code, host, queue, current, phase, paused, result, history, performed, ended, nextKey, round, deadline, applause,
       people: [...this.people.values()], lights: [...this.lights], banned: [...this.banned], votes: [...this.votes],
     };
   }
@@ -359,13 +379,15 @@ export class Party {
     const who = { name: this.names(this.current!), people: this.singers(this.current!), faces: this.faces(this.current!) };
     if (score !== null) for (const singer of who.people) this.people.get(singer)?.scores.push(score);
     this.performed++;
-    this.history.push({ id, title, channel, ...who, score });
+    const applause = this.applause;
+    this.history.push({ id, title, channel, ...who, score, applause });
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
-    this.callNext({ ...who, title, score });
+    this.callNext({ ...who, title, score, applause });
   }
   private callNext(result: Result | null = null) {
     this.result = result;
     this.votes.clear();
+    this.applause = 0;
     this.current = this.queue.shift() ?? null;
     if (!this.current) return this.enter("idle");
     this.round = Math.max(this.round, this.current.round);

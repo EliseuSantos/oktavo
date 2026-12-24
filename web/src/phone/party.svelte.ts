@@ -70,6 +70,8 @@ export class PhoneParty {
   #token = deviceToken();
   #hello: Extract<Incoming, { t: "hello" }> | null = null;
   #heat = 0;
+  /** Reactions received while on stage in this song. */
+  applause = 0;
   #myTurnBefore = false;
   #leaving = false;
   #uploading = false;
@@ -264,7 +266,7 @@ export class PhoneParty {
       case "hello": this.offline = false; this.#hello = m; this.mic.reconnected(m.ice); if (this.room?.listeners) this.mic.setListeners(this.room.listeners); return;
       case "hearing": return this.mic.heard(m);
       case "signal": this.mic.receive(m.from, m.data).catch((e: unknown) => console.warn("microphone:", e)); return;
-      case "reaction": this.#heat = Math.min(1, this.#heat + 0.18); if (this.screen === null) this.onReaction(m); return;
+      case "reaction": this.#heat = Math.min(1, this.#heat + 0.18); this.applause++; if (this.screen === null) this.onReaction(m); return;
       case "clock": {
         this.progress = m.duration ? m.position / m.duration : 0;
         const left = Math.max(0, Math.round(m.duration - m.position));
@@ -300,7 +302,7 @@ export class PhoneParty {
     if (this.mic.isLive() && !this.myTurn) this.mic.stop();
     else if (this.mic.isOpen() && this.myTurn) this.mic.goLive();
     if (next.listeners) this.mic.setListeners(next.listeners);
-    if (this.onStage && !wasOnStage) { this.#heat = 0; this.progress = 0; this.remaining = ""; scrollTo(0, 0); }
+    if (this.onStage && !wasOnStage) { this.#heat = 0; this.applause = 0; this.progress = 0; this.remaining = ""; scrollTo(0, 0); }
     if (this.myTurn && !this.#myTurnBefore) { this.goTo("Stage"); vibrate([200, 100, 200]); }
     this.#myTurnBefore = this.myTurn;
   }

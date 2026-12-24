@@ -17,17 +17,22 @@ export type Clock = { key: number; position: number; duration: number; at: numbe
 
 export type SongView = Video & {
   key: number; owner: string; name: string; faces: Face[]; round: number; partner: string | null; invited: string | null;
+  /** Index of the stage dare the singer drew, if any. */
+  dare: number | null;
 };
 export type PersonView = {
   id: string; name: string; badge: number; face: Face; present: boolean; songs: number; average: number | null;
 };
-export type Performance = Video & { name: string; people: string[]; faces: Face[]; score: number | null };
-export type Result = { name: string; people: string[]; faces: Face[]; title: string; score: number | null };
+/** `applause` counts the reactions the audience sent during the song. */
+export type Performance = Video & { name: string; people: string[]; faces: Face[]; score: number | null; applause: number };
+export type Result = { name: string; people: string[]; faces: Face[]; title: string; score: number | null; applause: number };
 
 export type PartyView = {
   code: string; phase: Phase; paused: boolean; remainingMs: number;
   current: SongView | null; queue: SongView[]; result: Result | null; history: Performance[];
   performed: number; ended: boolean; lights: string[]; votes: number; voters: number;
+  /** Who has already voted in this round; never what they voted. */
+  voted: string[];
   myVote: number | null; me: string | null; host: string | null; people: PersonView[];
 };
 export type RoomState = PartyView & {
@@ -57,7 +62,7 @@ export type ClientMessage =
   | { t: "signal"; to: string; data: SignalData }
   | ({ t: "hearing"; from: string } & Omit<Hearing, "mine">)
   | { t: "report"; info: unknown }
-  | { t: "start" | "skip" | "endParty" | "leave" }
+  | { t: "start" | "skip" | "endParty" | "leave" | "dare" }
   | { t: "pause" | "mic" | "light"; on: boolean }
   | { t: "passHost" | "kick"; id: string }
   | { t: "volume"; voice?: number; music?: number }

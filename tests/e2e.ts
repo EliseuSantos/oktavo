@@ -255,6 +255,59 @@ const scenarios: Record<string, () => Promise<void>> = {
       t.ok(!(await ana.locator("#quickPicks").isVisible()), "with a song on the way, the suggestions leave the stage");
     });
   },
+  async prizes() {
+    const t = await environment("prizes", 4415, SHOTS);
+    await t.run(async () => {
+      const { p: tv, code } = await t.tv({ width: 1920, height: 1080 });
+      const ana = await t.person("Ana", code), bia = await t.person("Bia", code), caio = await t.person("Caio", code);
+      await t.request(ana, BUNNY);
+      await t.request(bia, SINTEL);
+      for (const p of [ana, bia, caio]) await t.tab(p, "Stage");
+      await ana.click("#drawDare");
+      const dare = (await ana.locator("#dare").textContent())!.replace("Desafio", "");
+      await t.text(tv, "#dare", dare);
+      await t.text(bia, "#dare", dare);
+      await Bun.sleep(1800);
+      await t.shot(tv, "01-tv-dare");
+      await t.shot(ana, "02-phone-dare");
+      await ana.click("#drawDare");
+      await tv.waitForFunction((old) => !document.querySelector("#dare")?.textContent?.includes(old), dare);
+      t.ok(true, "the singer draws a dare, everyone sees it, and drawing again changes it");
+      await ana.click("#noMic");
+      await tv.waitForFunction(() => document.body.dataset.phase === "singing");
+      for (let i = 0; i < 3; i++) { await bia.click("[data-reaction=fire]"); await Bun.sleep(300); }
+      await caio.click("[data-reaction=love]");
+      await t.text(ana, "#mood", /aplauso|plateia|gostando/);
+      await t.toEnd(tv);
+      await bia.getByRole("button", { name: "Nota 5" }).click();
+      await tv.locator("#jury i.lit").waitFor();
+      t.ok((await tv.locator("#jury i").count()) === 2 && (await tv.locator("#jury i.lit").count()) === 1, "the jury on the TV lights up one face per vote");
+      await Bun.sleep(700);
+      await t.shot(tv, "03-tv-jury");
+      await caio.getByRole("button", { name: "Nota 4" }).click();
+      await t.text(tv, "#revealApplause", "4 aplausos");
+      await Bun.sleep(2600);
+      await t.shot(tv, "04-tv-applause");
+      t.ok(true, "the score comes with the audience's applause");
+      await bia.locator("#noMic").click();
+      await tv.waitForFunction(() => document.body.dataset.phase === "singing");
+      await t.toEnd(tv);
+      await ana.getByRole("button", { name: "Nota 3" }).click();
+      await caio.getByRole("button", { name: "Nota 3" }).click();
+      await t.tab(ana, "Queue");
+      await ana.click("#end");
+      await ana.click("#sureYes");
+      await t.text(tv, "#awards", "Nota mais alta");
+      await t.text(tv, "#awards", "Mais aplaudido");
+      await t.tab(caio, "Stage");
+      await t.text(caio, "#awards", "Nota mais alta");
+      await Bun.sleep(4500);
+      await t.shot(tv, "05-tv-awards");
+      await caio.locator("#awards").scrollIntoViewIfNeeded();
+      await t.shot(caio, "06-phone-awards");
+      t.ok(true, "the party ends with the night's prizes on the TV and on the phones");
+    });
+  },
   async score() {
     const t = await environment("score", 4411, SHOTS);
     await t.run(async () => {

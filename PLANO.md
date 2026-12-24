@@ -11,6 +11,13 @@ Atualizado em 24/12/2026. A ordem é a de prioridade: primeiro o que impede uma 
 - **Avisos:** aparecem abaixo do cabeçalho, sem cobrir o nome e o código da sala.
 - **Início:** o campo do código mostra um exemplo.
 
+## Feito na rodada seguinte (ideias de outros apps de karaokê)
+
+- **Aplausos contados:** as reações da plateia viram um total, mostrado com a nota e no celular de quem canta.
+- **Prêmios da noite:** nota mais alta, mais aplaudido, dupla da noite e dono do palco, na TV e no celular.
+- **Júri na TV:** o emblema de cada pessoa acende quando o voto dela chega.
+- **Desafios:** quem vai cantar pode sortear um desafio, que aparece na TV e nos celulares.
+
 ## 1. Provar nos aparelhos de verdade
 
 Tudo o que mede atraso e som foi feito com som simulado, neste Mac.
@@ -39,10 +46,10 @@ Tudo o que mede atraso e som foi feito com som simulado, neste Mac.
 
 ## 4. Palco mais vivo
 
-- **Votação na TV:** mostrar o emblema de quem já votou, no lugar dos pontos.
-- **Reações no celular de quem canta:** hoje ele só lê uma frase sobre a plateia.
-- **Contagem 3, 2, 1 na TV** antes de o vídeo começar, para quem canta respirar.
-- **Resumo da festa:** destaques como "mais aplaudido" e "dupla da noite", além da média.
+- **Prêmios no cartaz da festa:** hoje o cartaz compartilhado só traz as notas.
+- **Batalha:** duas pessoas cantam a mesma música e a plateia escolhe.
+- **Modo surpresa:** a música sorteada só aparece na hora de cantar.
+- **Gravar o áudio da apresentação** para ouvir ou compartilhar depois (pede consentimento de quem canta).
 
 ## 5. Anfitrião e fila
 
