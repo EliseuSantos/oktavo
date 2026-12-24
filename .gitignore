@@ -1,0 +1,10 @@
+node_modules
+.env*
+dados/
+.DS_Store
+.claude/
+# vídeos prontos são pesados, e um deles usa gravação comercial
+video/*.mp4
+# publicação na infraestrutura própria
+publicar.sh
+*.local.md

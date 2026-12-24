@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f0710">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23a51d3c'/><path d='M8 13v6M13 8v16M18 11v10M23 6v20' stroke='%23ffe9e1' stroke-width='3' stroke-linecap='round'/></svg>">
+<title>Oktavo · celular</title>
+<link rel="preload" href="/fontes/bodoni-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fontes/familjen-500.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/base.js"></script>
+<link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+<main class="celular">
+  <header><a class="logo" href="/">Oktav<b>o</b></a><span id="sala" class="sigla"></span></header>
+
+  <p id="caiu" class="caiu" role="status" hidden>Sem conexão. Voltando sozinho…</p>
+  <p id="espere" class="caiu" role="status" hidden>Esperando o vídeo de quem canta…</p>
+
+  <form id="porta" hidden>
+    <div class="cenario" aria-hidden="true"><div class="fundo"></div><div class="feixe"></div><div id="seloPorta" class="ator"></div><div class="pano esq"></div><div class="pano dir"></div><div class="bambolina"></div></div>
+    <h1>Como vão te chamar no palco?</h1>
+    <div class="linha">
+      <input id="nome" maxlength="20" autocomplete="nickname" aria-label="Seu nome" placeholder="Seu nome" required>
+      <button class="forte">Entrar</button>
+    </div>
+    <fieldset id="onde" class="onde">
+      <legend>Onde você está?</legend>
+      <label><input type="radio" name="onde" value="longe" checked> Longe da TV<small>O vídeo toca aqui</small></label>
+      <label><input type="radio" name="onde" value="tv"> Na frente da TV<small>O celular é o microfone</small></label>
+    </fieldset>
+    <fieldset class="escolha"><legend>Seu emblema no palco</legend><div id="emblemas" class="emblemas"></div><div class="fotos"><button type="button" class="porFoto">Usar uma foto</button><button type="button" class="tirarFoto quieto" hidden>Voltar ao emblema</button></div></fieldset>
+  </form>
+
+  <section id="sumiu" hidden>
+    <h1 id="sumiuTitulo">Essa sala não existe mais</h1>
+    <p id="sumiuTexto" class="suave">Confira o código na TV ou leia o QR de novo.</p>
+    <a class="botao" href="/">Digitar outro código</a>
+  </section>
+
+  <div id="dentro" class="celular" hidden>
+    <h1 class="so-leitor">Festa no Oktavo</h1>
+    <div id="tela" class="tela" hidden>
+      <div id="video"></div>
+      <button id="travou" class="forte travou" hidden>Toque para ligar o som</button>
+    </div>
+    <section id="convite" class="convite" role="alert" hidden>
+      <p id="conviteTexto"></p>
+      <div class="linha"><button id="conviteSim" class="forte">Cantar junto</button><button id="conviteNao">Agora não</button></div>
+    </section>
+    <div id="abaPalco" class="aba">
+      <section class="palco" id="palco">
+        <div class="cenario" aria-hidden="true"><div class="fundo"></div><div class="feixe"></div><img id="micCena" class="mic" src="/microfone.svg" alt=""><div id="selosCena" class="ator"></div><div class="pano esq"></div><div class="pano dir"></div><div class="bambolina"></div></div>
+        <div aria-live="polite"><p class="suave" id="rotulo"></p><h1 id="cantor"></h1><p id="musica"></p></div>
+        <p id="prazo" class="prazo" hidden></p>
+        <button id="irMusicas" class="forte" data-i="nota">Escolher música</button>
+        <div id="aovivo" hidden>
+          <progress id="tempo" max="1" value="0" aria-label="Andamento da música"></progress>
+          <p class="entre"><span id="clima"></span><span id="falta"></span></p>
+        </div>
+        <button id="comecar" class="forte" data-i="mic"></button>
+        <div class="linha apoio"><button id="chamarPar" data-i="dupla"></button><button id="semMic">Começar sem microfone</button></div>
+        <div id="votar" hidden>
+          <div id="notas" class="notas" role="group" aria-label="Sua nota, de 1 a 5"></div>
+          <p class="entre suave"><span>Valeu a tentativa</span><span>Arrasou</span></p>
+        </div>
+        <div id="voz">
+          <canvas id="ondas" class="fita" aria-hidden="true"></canvas>
+          <p id="situacaoMic" role="status"></p>
+          <button id="mic" class="forte" data-i="mic"></button>
+          <p id="dicaMic" class="suave"></p>
+        </div>
+        <div class="linha" id="comandos"><button id="pausar" data-i="pausa"></button><button id="pular" data-i="pula">Pular</button></div>
+        <div id="mesa" class="mesa" hidden>
+          <label>Voz <input type="range" id="volVoz" min="0" max="100" step="5"></label>
+          <label>Música <input type="range" id="volMusica" min="0" max="100" step="5"></label>
+          <label id="linhaTv" class="marca"><input type="checkbox" id="vozNaTv" checked> Minha voz também sai na TV daqui</label>
+        </div>
+      </section>
+      <button id="acender" class="acender" data-i="luz" hidden>Acender a luz</button>
+      <section id="cartaz" class="cartaz" aria-labelledby="cartazTitulo" hidden>
+        <canvas id="cartazTela" width="1080" height="1350" role="img" aria-label="Cartaz da sua apresentação"></canvas>
+        <div><h2 id="cartazTitulo" class="titulo">Seu cartaz</h2><p id="cartazTexto" class="suave"></p><button id="mandarCartaz">Compartilhar</button></div>
+      </section>
+      <section id="resumo" hidden>
+        <h2 class="titulo">Festa encerrada</h2>
+        <p id="resumoTexto" class="suave"></p>
+        <ol id="resumoLista" class="itens"></ol>
+        <button id="mandarResumo">Compartilhar o cartaz da festa</button>
+      </section>
+      <p id="minhaVez" class="minha-vez" role="status" hidden></p>
+    </div>
+
+    <section id="abaMusicas" class="aba">
+      <h2 class="titulo">O que você vai cantar?</h2>
+      <form id="busca" class="linha">
+        <input id="q" aria-label="Nome da música ou link do YouTube" placeholder="Música ou link do YouTube" enterkeyhint="search" autocomplete="off" autocapitalize="off" required>
+        <button class="forte" id="buscar">Buscar</button>
+      </form>
+      <div id="noYoutube" class="passos" hidden>
+        <a id="abrirYoutube" class="botao forte" target="_blank" rel="noopener"></a>
+        <p class="suave">Lá, escolha o vídeo, toque em Compartilhar e em Copiar link. Depois volte aqui.</p>
+        <button id="colar">Colar link copiado</button>
+      </div>
+      <ul id="resultados" class="itens"></ul>
+      <div id="blocoIdeias">
+        <h2>Sem ideia?</h2>
+        <div id="temas" class="temas" role="group" aria-label="Tipo de música"></div>
+        <ul id="ideias" class="ideias"></ul>
+        <button id="sortear" data-i="dado">Sortear outras</button>
+      </div>
+      <div id="blocoMinhas"><h2>Suas músicas</h2><ul id="minhas" class="itens"></ul></div>
+      <div id="blocoCantadas"><h2>Já cantaram hoje</h2><ul id="cantadas" class="itens"></ul></div>
+      <button id="videoTeste">Testar som com um vídeo</button>
+    </section>
+
+    <div id="abaFila" class="aba">
+      <section><h2 class="titulo">Fila</h2><ol id="fila" class="itens"></ol></section>
+      <section><h2>Na sala</h2><ul id="pessoas" class="itens"></ul></section>
+      <section class="linha rodape"><button id="convidar">Chamar alguém de longe</button><button id="trocar"></button></section>
+      <section class="discretos"><button id="mudarNome">Trocar nome ou emblema</button><button id="sair">Sair da festa</button><button id="encerrar" hidden>Encerrar a festa</button></section>
+    </div>
+  </div>
+</main>
+<div id="base" class="base" hidden>
+  <div id="reacoes" class="reacoes" hidden role="region" aria-label="Reações"></div>
+  <nav class="abas" aria-label="Seções">
+    <button data-aba="Palco" data-i="palco">Palco</button>
+    <button data-aba="Musicas" data-i="nota">Músicas</button>
+    <button data-aba="Fila" data-i="fila">Fila <span id="conta" class="conta" hidden></span></button>
+  </nav>
+</div>
+<input id="arquivoFoto" type="file" accept="image/*" aria-label="Escolher foto" hidden>
+<dialog id="dNome" aria-labelledby="dNomeTitulo">
+  <form method="dialog">
+    <h2 id="dNomeTitulo">Nome e rosto</h2>
+    <div id="rostoDialogo" class="rosto" aria-hidden="true"></div>
+    <input id="novoNome" maxlength="20" autocomplete="nickname" aria-label="Novo nome" required>
+    <div id="emblemasDialogo" class="emblemas" role="group" aria-label="Emblema"></div>
+    <div class="fotos"><button type="button" class="porFoto">Usar uma foto</button><button type="button" class="tirarFoto quieto" hidden>Voltar ao emblema</button></div>
+    <div class="linha"><button value="" formnovalidate>Cancelar</button><button value="ok" class="forte">Salvar</button></div>
+  </form>
+</dialog>
+<dialog id="dPessoa" aria-labelledby="dPessoaTitulo">
+  <form method="dialog">
+    <h2 id="dPessoaTitulo" tabindex="-1" autofocus></h2>
+    <button value="passarComando">Passar o comando da festa</button>
+    <button value="tirar">Tirar da festa</button>
+    <button value="" class="quieto">Voltar</button>
+  </form>
+</dialog>
+<dialog id="dPar" aria-labelledby="dParTitulo">
+  <form method="dialog">
+    <h2 id="dParTitulo" tabindex="-1" autofocus>Cantar com quem?</h2>
+    <div id="dParLista" class="lista"></div>
+    <button value="" class="quieto">Voltar</button>
+  </form>
+</dialog>
+<dialog id="dCerteza" aria-labelledby="dCertezaTitulo">
+  <form method="dialog">
+    <h2 id="dCertezaTitulo" tabindex="-1" autofocus></h2>
+    <p id="dCertezaTexto"></p>
+    <div class="linha"><button value="">Voltar</button><button value="ok" class="forte" id="dCertezaSim"></button></div>
+  </form>
+</dialog>
+<button id="lanterna" class="lanterna" hidden><span>Levante o celular</span><small>Toque para apagar</small></button>
+<div id="aviso" class="aviso" role="status" hidden></div>
+<script type="module" src="/celular.js"></script>
+</body>
+</html>
