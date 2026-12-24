@@ -267,7 +267,11 @@ const scenarios: Record<string, () => Promise<void>> = {
       t.ok(true, "the host hides the stage from the search");
       await t.request(ana, BUNNY);
       await t.tab(ana, "Stage");
+      await ana.evaluate(() => { (window as any).__tone.gain.value = 0.012; });
       await ana.click("#start");
+      await t.text(ana, "#micStatus", "Segure o celular perto da boca");
+      t.ok(true, "a faint voice gets a hint to hold the phone closer");
+      await ana.evaluate(() => { (window as any).__tone.gain.value = 0.3; });
       await t.text(ana, "#micStatus", /direto pelo Wi-Fi, em \d+ ms/);
       t.ok(true, "the singer's phone says the voice goes straight over the Wi-Fi, and how late it arrives");
       await t.shot(ana, "02-phone-route");

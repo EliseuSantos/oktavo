@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { createFeedbackDetector } from "./feedback-detector";
+import { FrequencyShifter } from "./frequency-shifter";
 import { JitterQueue } from "./jitter-queue";
 import { blockSamples, PacketDecoder, PacketEncoder } from "./packet";
 import { VoiceTreatment } from "./treatment";
@@ -153,4 +154,50 @@ test("a phone next to the speaker does not keep ringing in the pauses", () => {
 });
 test("away from the speaker, and on long notes, the voice comes out exactly as before", () => {
   for (const held of [false, true]) expect(Math.abs(loop(0.004, true, 12, held).voice - loop(0.004, false, 12, held).voice)).toBeLessThan(0.5);
+});
+
+test("shifter: every frequency moves up by the same few hertz, and nothing is left behind", () => {
+  const f = new FrequencyShifter(RATE), n = RATE * 3, at = (hz: number, i: number) => (2 * Math.PI * hz * i) / RATE;
+  f.shift = 3;
+  let up = 0, upQ = 0, stay = 0, stayQ = 0, down = 0, downQ = 0;
+  for (let i = 0; i < n; i++) {
+    const y = f.process(Math.sin(at(1000, i)));
+    if (i < RATE) continue;
+    up += y * Math.cos(at(1003, i)); upQ += y * Math.sin(at(1003, i));
+    stay += y * Math.cos(at(1000, i)); stayQ += y * Math.sin(at(1000, i));
+    down += y * Math.cos(at(997, i)); downQ += y * Math.sin(at(997, i));
+  }
+  const moved = Math.hypot(up, upQ);
+  expect(moved / RATE).toBeGreaterThan(0.95); // full level: a sine of 1 correlates to n/2 over 2 s
+  expect(20 * Math.log10(Math.hypot(stay, stayQ) / moved)).toBeLessThan(-40);
+  expect(20 * Math.log10(Math.hypot(down, downQ) / moved)).toBeLessThan(-40);
+});
+
+/** A small reverberant room closed into a loop of 180 ms: does a burst of noise keep ringing 6 s after it ends? */
+function rings(gainDb: number, shift: number) {
+  let seed = 1;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const length = Math.round(0.45 * RATE), taps = [0], gains = [1];
+  for (let k = 0; k < 900; k++) { const at = 60 + Math.floor(random() * (length - 60)); taps.push(at); gains.push((random() * 2 - 1) * 0.15 * Math.exp((-6.9 * at) / length)); }
+  const n = RATE * 8, delay = Math.round(0.18 * RATE), out = new Float32Array(n), shifter = new FrequencyShifter(RATE), gain = 10 ** (gainDb / 20);
+  shifter.shift = shift;
+  let late = 0;
+  for (let i = 0; i < n; i++) {
+    let back = 0;
+    if (i > delay + length) for (let k = 0; k < taps.length; k++) back += out[i - delay - taps[k]!]! * gains[k]!;
+    const y = shifter.process(((i < RATE * 2 ? (random() * 2 - 1) * 0.02 : 0) + back * 0.05) * gain), m = Math.abs(y);
+    out[i] = m < 0.7 ? y : Math.sign(y) * (0.7 + 0.28 * Math.tanh((m - 0.7) / 0.28));
+    if (i > RATE * 6) late += out[i]! ** 2;
+  }
+  return Math.sqrt(late / (RATE * 2)) > 0.01;
+}
+test("shifter: a room that howls at a given volume stays quiet at the same volume with the shift on", () => {
+  expect(rings(19.5, 0)).toBe(true);
+  expect(rings(19.5, 3)).toBe(false);
+});
+
+test("the pitch is only nudged while the voice is coming back from a speaker", () => {
+  const far = new VoiceTreatment(RATE);
+  run(far, 6, 0.05);
+  expect(far.shifting).toBe(false);
 });

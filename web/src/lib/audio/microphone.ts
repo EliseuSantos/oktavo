@@ -14,6 +14,8 @@ const RETRY_DELAY = 10_000;
 /** More than this waiting to leave means a congested network: losing a packet beats delaying every one. */
 const MAX_BUFFERED = 3000, PRESSURE = 400;
 const AUDIBLE = 0.004;
+/** Loudest moments of a voice below this (the scale goes to 1) mean the phone is far from the mouth. */
+const FAINT = 0.035;
 /** Tuned for singing instead of a phone call. In-band FEC stays off: under loss it pushes Opus into its speech mode. */
 const forSinging = (sdp: string) =>
   sdp.replace(/(a=fmtp:\d+ [^\r\n]*minptime=10[^\r\n]*)/, (line) => `${line.replace(/;?useinbandfec=1/, "")};useinbandfec=0;usedtx=0;maxaveragebitrate=96000;cbr=0\r\na=ptime:10`);
@@ -27,6 +29,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
   let ice: IceServer[] | null = null, listeners: Listener[] = [];
   let live = false, level = 0, attempts = 0, openedAt = 0, cutAt = 0;
   let feedback: Feedback | null = null, wakeLock: WakeLockSentinel | null = null;
+  let loudestHeard = 0, hearingSince = 0;
   let loudest = 0, sent = 0, skipped = 0, diagnostics: ReturnType<typeof setInterval> | undefined, playsOnPhone = false;
 
   const metering = () => context?.state === "running";
@@ -131,6 +134,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     for (const cid of [...peers.keys()]) closePeer(cid);
     context?.close().catch(() => {});
     context = capture = feedback = null;
+    loudestHeard = hearingSince = 0;
     level = 0;
     wakeLock?.release().catch(() => {});
     wakeLock = null;
@@ -172,6 +176,8 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     if (!feedback.playing) return "A TV recebe sua voz, mas está com o som travado. Toque na tela dela.";
     if (now - feedback.heardAt > 3000) return "Ligado à TV. Fale perto do celular.";
     if (now - cutAt < 6000) return "A TV está te ouvindo. Cortamos um apito: afaste o celular da TV.";
+    // A weak voice forces the TV to amplify more, and that is what makes it howl: closer to the mouth fixes both.
+    if (now - hearingSince > 5000 && loudestHeard < FAINT) return "A TV está te ouvindo baixo. Segure o celular perto da boca, como um microfone.";
     // Says where the voice travels and how late it arrives, so a slow TV can be told from a slow network.
     const way = feedback.route === "home" ? "direto pelo Wi-Fi" : feedback.route === "relay" ? "pelo servidor" : feedback.route === "direct" ? "direto, pela internet" : "";
     const detail = way && feedback.delay ? ` Vai ${way}, em ${Math.round(feedback.delay / 10) * 10} ms.` : "";
@@ -234,6 +240,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
       const now = Date.now();
       if (feedback && m.cuts > feedback.cuts) cutAt = now;
       feedback = { ...m, at: now, heardAt: m.level > AUDIBLE ? now : (feedback?.heardAt ?? 0) };
+      if (m.level > AUDIBLE) { loudestHeard = Math.max(m.level, loudestHeard * 0.97); if (!hearingSince) hearingSince = now; }
     },
     async receive(from: string, data: SignalData) {
       if (data.fromMic) return; // the duet partner's voice arriving at this device

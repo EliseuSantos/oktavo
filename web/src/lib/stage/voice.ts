@@ -9,6 +9,8 @@ type Counters = { delay: number; emitted: number; received: number; lost: number
 
 const RAW_TIMEOUT = 400;
 const STAY_AWAKE = new Uint8Array(1);
+/** `?awake=0` on the screen's address turns the trick off, to measure what it is worth on a given TV. */
+const KEEPS_AWAKE = !/[?&]awake=0/.test(location.search);
 /** Asks the phone for 10 ms packets instead of 20: in the same room every millisecond counts. */
 const shortPackets = (sdp: string) => sdp.replace(/a=(max)?ptime:\d+\r\n/g, "").replace(/(m=audio [\s\S]*?)(?=\r\nm=|\r\n$)/, "$1\r\na=ptime:10");
 /** Sample count, then p50, p95, p99 and max. */
@@ -136,7 +138,7 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
       // apart. One byte every 15 ms keeps the radio awake while someone sings.
       const awake = setInterval(() => {
         if (!current() || channel.readyState === "closed") return clearInterval(awake);
-        if (channel.readyState === "open" && Date.now() - rawAt < RAW_TIMEOUT && channel.bufferedAmount < 64) channel.send(STAY_AWAKE);
+        if (KEEPS_AWAKE && channel.readyState === "open" && Date.now() - rawAt < RAW_TIMEOUT && channel.bufferedAmount < 64) channel.send(STAY_AWAKE);
       }, 15);
       channel.onmessage = ({ data: packet }: MessageEvent<ArrayBuffer>) => {
         if (!current()) return;
@@ -227,7 +229,7 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
       if (received > 0 && ++measures % 2 === 0) {
         const g = quantiles(gaps.slice(-200)), st = quantiles(stalls.slice(-100));
         report({
-          what: "live", path, raw: usingRaw(), delay: Math.round(delay), net: Math.round(network), q: Math.round(buffer), guard: Math.round(queue?.guardMs ?? 0), misses: queue?.misses ?? 0,
+          what: "live", awake: KEEPS_AWAKE, path, raw: usingRaw(), delay: Math.round(delay), net: Math.round(network), q: Math.round(buffer), guard: Math.round(queue?.guardMs ?? 0), misses: queue?.misses ?? 0,
           recv: received, lost, gapMax: g[4], stallMax: st[4], cap: captureMs, base: Math.round(ctx.baseLatency * 1000), outLat: Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency ?? -0.001) * 1000), rate: ctx.sampleRate,
           ...treatment.diagnose(),
         });
