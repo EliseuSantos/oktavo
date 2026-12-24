@@ -87,7 +87,7 @@ function receber(m) {
     }
     if (mic.noAr() && !canto(e.atual)) mic.desligar();
     else if (mic.ligado() && canto(e.atual)) mic.publicar();
-    if (e.ouvintes) mic.ouvintes(e.ouvintes.filter((o) => !o.minha || $("vozNaTv").checked));
+    if (e.ouvintes) mic.ouvintes(e.ouvintes);
     desenhar();
     if (voltou) requestAnimationFrame(() => scrollTo(0, 0)); // o teclado do iPhone deixa a página rolada
   }
@@ -182,7 +182,6 @@ function desenhar() {
   $("ondas").hidden = !mic.ligado();
   $("ondas").style.setProperty("--gel", corDo(meuSelo));
   dizer(mic.situacao());
-  $("linhaTv").hidden = tela === null || !souEu;
   $("dicaMic").hidden = Boolean(navigator.mediaDevices) && !mic.ligado() && !(souEu && tela === null);
   $("dicaMic").textContent = !navigator.mediaDevices ? "O microfone só abre em endereço https."
     : tela === null ? "Use fone de ouvido, para a música não vazar na sua voz."
@@ -589,7 +588,6 @@ async function ligarMic() {
   return mic.ligado();
 }
 $("mic").onclick = () => (mic.ligado() ? mic.desligar() : ligarMic());
-$("vozNaTv").onchange = () => e?.ouvintes && mic.ouvintes(e.ouvintes.filter((o) => !o.minha || $("vozNaTv").checked));
 $("travou").onclick = () => palco?.destravar();
 $("trocar").onclick = () => {
   mic.desligar();

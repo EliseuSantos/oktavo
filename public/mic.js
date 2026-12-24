@@ -5,6 +5,10 @@ import { sessaoDeSom } from "./comum.js";
 export function criarMic({ enviar, enviarSom, agora, aoMudar }) {
   let fluxo = null, ice = [], ouvintes = [], serie = 0, trava, ctx = null, nivel = 0, reserva = "", noAr = false, retorno = null, cortadoEm = 0, abertoEm = 0;
   const pares = new Map();
+  let noCaptura = null, numero = 0;
+  /** Canais diretos com a TV da mesma sala, por onde a voz vai crua. */
+  const canais = () => [...pares.values()].map((p) => p.canal).filter((c) => c?.readyState === "open");
+  const avisarCaptura = () => noCaptura?.port.postMessage({ direto: canais().length > 0 });
 
   const semDireta = () => ouvintes.map((o) => o.cid).filter((cid) => pares.get(cid)?.pc.connectionState !== "connected");
 
@@ -31,6 +35,13 @@ export function criarMic({ enviar, enviarSom, agora, aoMudar }) {
     const no = new AudioWorkletNode(contexto, "captura");
     no.port.onmessage = ({ data }) => {
       if (stream !== fluxo) return;
+      if (data.cru) {
+        const p = new Uint8Array(8 + data.cru.byteLength), v = new DataView(p.buffer);
+        v.setUint32(0, numero++); v.setUint32(4, data.taxa);
+        p.set(new Uint8Array(data.cru.buffer), 8);
+        for (const c of canais()) if (c.bufferedAmount < 6000) c.send(p); // rede engasgada: melhor perder que atrasar
+        return;
+      }
       nivel = Math.max(data.pico, nivel * 0.8);
       if (!reserva) return;
       const pacote = new Uint8Array(8 + data.som.length);
@@ -38,6 +49,8 @@ export function criarMic({ enviar, enviarSom, agora, aoMudar }) {
       pacote.set(data.som, 8);
       enviarSom(pacote);
     };
+    noCaptura = no;
+    avisarCaptura();
     contexto.createMediaStreamSource(stream).connect(no).connect(contexto.destination); // a saída é silêncio
     contexto.resume();
   }
@@ -52,6 +65,10 @@ export function criarMic({ enviar, enviarSom, agora, aoMudar }) {
     const pc = new RTCPeerConnection({ iceServers: ice });
     const par = { pc, n: ++serie, pendentes: [], pronta: false };
     pares.set(cid, par);
+    if (ouvintes.find((o) => o.cid === cid)?.minha) {
+      par.canal = pc.createDataChannel("voz", { ordered: false, maxRetransmits: 0 });
+      par.canal.onopen = par.canal.onclose = avisarCaptura;
+    }
     const mandar = (d) => enviar({ t: "sinal", para: cid, dados: { ...d, n: par.n, ida: true } }); // ida: do microfone para a tela
     pc.onicecandidate = ({ candidate }) => candidate && mandar({ candidato: candidate });
     pc.onconnectionstatechange = () => {
@@ -89,6 +106,7 @@ export function criarMic({ enviar, enviarSom, agora, aoMudar }) {
     for (const cid of [...pares.keys()]) fechar(cid);
     ctx?.close().catch(() => {});
     ctx = null;
+    noCaptura = null;
     nivel = 0;
     reserva = "";
     trava?.release().catch(() => {});

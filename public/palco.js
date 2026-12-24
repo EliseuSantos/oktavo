@@ -1,5 +1,5 @@
 // Uma tela da festa: toca o vídeo, acompanha a tela mestre e recebe a voz de quem canta.
-import { el } from "./comum.js";
+import { el, isTv } from "./comum.js";
 
 /** Um assobio de microfonia é um tom só, parado e muito acima do resto; a voz tem harmônicos e se move. */
 export function criarDetector() {
@@ -16,6 +16,12 @@ export function criarDetector() {
     return pico;
   };
 }
+
+/** Sample count, then p50, p95, p99 and max. */
+const quantiles = (list) => { list.sort((a, b) => a - b); return [list.length, ...[0.5, 0.95, 0.99, 1].map((q) => Math.round(list[Math.min(list.length - 1, Math.floor(q * list.length))] ?? 0))]; };
+
+/** Pede ao celular pacotes de 10 ms em vez de 20: na mesma sala, cada milissegundo conta. */
+const pacotesCurtos = (sdp) => sdp.replace(/a=(max)?ptime:\d+\r\n/g, "").replace(/(m=audio [\s\S]*?)(?=\r\nm=|\r\n$)/, "$1\r\na=ptime:10");
 
 /** Trata a voz que chega: volume automático, porta, limitador e corte de microfonia. */
 function criarReforco(ctx) { // o contexto já carregou /voz.js
@@ -300,7 +306,24 @@ export async function criarPalco(caixa, { enviar, agora, certo, aoTravar: avisar
   function abrirVoz(de) {
     const reforco = criarReforco(ctxDireta), reserva = criarReserva(ctxReserva, agora);
     const audio = caixa.appendChild(el("audio", { autoplay: true, muted: true }));
-    let pc = null, fonte = null, pendentes = [], pronta = false, captura = 40, atraso = 0, perda = 0, antes = {}, caminho = "";
+    let pc = null, fonte = null, pendentes = [], pronta = false, captura = 40, atraso = 0, perda = 0, antes = {}, caminho = "", medidas = 0;
+    // Voz crua da mesma sala: não passa pela fila de chamadas do navegador, que numa TV segura mais de 200 ms.
+    let crua = null, cruaEm = 0, filaMs = 0, falhas = 0, guarda = 0, vaos = [], stalls = [], bateu = 0;
+    if (isTv) setInterval(() => { const t = performance.now(); if (bateu && stalls.length < 3000) stalls.push(t - bateu - 20); bateu = t; }, 20);
+    const temCrua = () => Boolean(crua) && Date.now() - cruaEm < 400;
+    function usarCrua(sim) {
+      if (sim && !crua) {
+        crua = new AudioWorkletNode(ctxDireta, "fila", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { rajada: ctxDireta.baseLatency > 0.012 ? ctxDireta.baseLatency : 0 } });
+        crua.port.onmessage = ({ data }) => { filaMs = data.fila; falhas = data.falhas; guarda = data.guarda; };
+        fonte?.disconnect();
+        crua.connect(reforco.entrada);
+      } else if (!sim && crua) {
+        crua.port.postMessage(null);
+        crua.disconnect();
+        crua = null;
+        fonte?.connect(reforco.entrada);
+      }
+    }
     const direta = () => pc?.connectionState === "connected";
     const atual = () => (direta() ? reforco : reserva.reforco);
     const v = {
@@ -312,6 +335,7 @@ export async function criarPalco(caixa, { enviar, agora, certo, aoTravar: avisar
       estado: () => pc?.connectionState ?? null,
       volume(x) { reforco.volume(x); reserva.reforco.volume(x); },
       desligarDireta() {
+        usarCrua(false);
         pc?.close();
         pc = null;
         fonte?.disconnect();
@@ -329,21 +353,28 @@ export async function criarPalco(caixa, { enviar, agora, certo, aoTravar: avisar
           captura = Number(dados.captura) || 40;
           const mandar = (d) => enviar({ t: "sinal", para: de, dados: { ...d, n: dados.n } });
           este.onicecandidate = ({ candidate }) => candidate && mandar({ candidato: candidate });
+          este.ondatachannel = ({ channel }) => {
+            channel.binaryType = "arraybuffer";
+            channel.onmessage = ({ data }) => { if (pc !== este) return; if (cruaEm && vaos.length < 3000) vaos.push(Date.now() - cruaEm); cruaEm = Date.now(); usarCrua(true); crua.port.postMessage(data, [data]); };
+          };
           este.ontrack = ({ track, streams, receiver }) => {
             // Na mesma sala o atraso incomoda; longe, a música espera a voz e uma folga protege a qualidade.
-            try { receiver.jitterBufferTarget = dados.perto ? 0 : 60; } catch { /* navegador sem esse controle */ }
+            try {
+              if ("jitterBufferTarget" in receiver) receiver.jitterBufferTarget = dados.perto ? 0 : 60;
+              else if ("playoutDelayHint" in receiver) receiver.playoutDelayHint = dados.perto ? 0 : 0.06; // TVs e Chromes antigos
+            } catch { /* navegador sem esse controle */ }
             audio.srcObject = streams[0] ?? new MediaStream([track]);
             audio.play().catch(() => {}); // mudo: só mantém o fluxo correndo; o som sai pelo reforço
             fonte?.disconnect();
             fonte = ctxDireta.createMediaStreamSource(audio.srcObject);
-            fonte.connect(reforco.entrada);
+            if (!crua) fonte.connect(reforco.entrada);
             if (ctxDireta.state !== "running") ctxDireta.resume().then(() => aoTravar(false), () => {});
             setTimeout(() => ctxDireta.state !== "running" && aoTravar(true), 500);
           };
           await este.setRemoteDescription(dados.oferta);
           await este.setLocalDescription();
           if (pc !== este) return;
-          mandar({ resposta: este.localDescription });
+          mandar({ resposta: dados.perto ? { type: "answer", sdp: pacotesCurtos(este.localDescription.sdp) } : este.localDescription });
           pronta = true;
           for (const c of pendentes) await este.addIceCandidate(c).catch(() => {});
         } else if (dados.candidato && pc) {
@@ -354,6 +385,7 @@ export async function criarPalco(caixa, { enviar, agora, certo, aoTravar: avisar
       async medir() {
         const este = pc, novo = {};
         if (!este) return;
+        if (crua && !temCrua()) usarCrua(false);
         let rede = 0;
         const dados = await este.getStats();
         for (const s of dados.values()) {
@@ -368,8 +400,12 @@ export async function criarPalco(caixa, { enviar, agora, certo, aoTravar: avisar
         if (pc !== este || !novo.saiu) return;
         // Só o último intervalo: a média desde o início esconderia uma piora.
         const saiu = novo.saiu - (antes.saiu ?? 0), veio = novo.veio - (antes.veio ?? 0), perdeu = novo.perdeu - (antes.perdeu ?? 0);
-        if (saiu > 0) atraso = captura + (rede + (novo.fila - (antes.fila ?? 0)) / saiu) * 1000;
+        if (temCrua()) atraso = captura - 15 + rede * 1000 + filaMs; // sem codificar: 10 ms do pedaço no lugar de 25
+        else if (saiu > 0) atraso = captura + (rede + (novo.fila - (antes.fila ?? 0)) / saiu) * 1000;
         if (veio + perdeu > 0) perda = perda * 0.6 + 0.4 * Math.max(0, perdeu / (veio + perdeu));
+        if (saiu > 0 && [8, 20].includes(++medidas)) {
+          enviar({ t: "relato", info: { que: "atraso", caminho, crua: temCrua(), filaCrua: Math.round(filaMs), falhas, guarda: Math.round(guarda), gaps: quantiles(vaos.splice(0)), stalls: quantiles(stalls.splice(0)), captura, rede: Math.round(rede * 1000), fila: Math.round(((novo.fila - (antes.fila ?? 0)) / saiu) * 1000), base: Math.round(ctxDireta.baseLatency * 1000), saida: Math.round((ctxDireta.outputLatency ?? -0.001) * 1000), taxa: ctxDireta.sampleRate, quadro: Math.round((saiu / Math.max(1, veio)) / 48) } });
+        }
         antes = novo;
       },
     };

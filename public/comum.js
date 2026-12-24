@@ -25,6 +25,9 @@ export function sessaoDeSom(tipo) { try { if (navigator.audioSession) navigator.
 
 export const nota = (n) => n.toFixed(1).replace(".", ",");
 
+/** Smart TVs share one slow thread between the page, YouTube and the voice packets. */
+export const isTv = /Web0S|webOS|Tizen|SMART-TV|SmartTV|BRAVIA|Android TV|GoogleTV|AFT/i.test(navigator.userAgent);
+
 /** Calor da plateia: cada reação esquenta, o silêncio esfria. */
 export function medidor() {
   let calor = 0;
@@ -107,10 +110,11 @@ export function fita(tela, ler) {
   const passo = (h) => {
     requestAnimationFrame(passo);
     const larg = tela.clientWidth, alt = tela.clientHeight;
-    const dt = Math.min(50, h - antes);
+    if (isTv && h - antes < 60) return; // about 15 fps is enough across the room
+    const dt = Math.min(80, h - antes);
     antes = h;
     if (!larg || document.hidden) return;
-    const vozes = ler(), dpr = Math.min(2, devicePixelRatio);
+    const vozes = ler(), dpr = isTv ? 1 : Math.min(2, devicePixelRatio), steps = isTv ? 24 : 60;
     if (tela.width !== Math.round(larg * dpr) || tela.height !== Math.round(alt * dpr)) { tela.width = Math.round(larg * dpr); tela.height = Math.round(alt * dpr); }
     if (!quieto.matches) fase += dt / 1000;
     const nova = h - amostra > 40;
@@ -130,8 +134,8 @@ export function fita(tela, ler) {
         const y = (u, d, m) => alt / 2 + Math.sin(u * k + fase * w + giro + v * 1.6 + d) * forca(u) * alt * 0.46 * m;
         c.globalAlpha = opaca;
         c.beginPath();
-        for (let i = 0; i <= 60; i++) { const u = i / 30 - 1; c.lineTo(((u + 1) / 2) * larg, y(u, 0, 1) - 0.8); }
-        for (let i = 60; i >= 0; i--) { const u = i / 30 - 1; c.lineTo(((u + 1) / 2) * larg, y(u, 0.9, 0.55) + 0.8); }
+        for (let i = 0; i <= steps; i++) { const u = (i * 2) / steps - 1; c.lineTo(((u + 1) / 2) * larg, y(u, 0, 1) - 0.8); }
+        for (let i = steps; i >= 0; i--) { const u = (i * 2) / steps - 1; c.lineTo(((u + 1) / 2) * larg, y(u, 0.9, 0.55) + 0.8); }
         c.fill();
       }
     });

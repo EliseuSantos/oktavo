@@ -1,4 +1,4 @@
-import { $, conectar, corDo, el, festa, fita, manterAcesa, nota, petalas, pintar, porSelos, selo, voar, aoTocar } from "./comum.js";
+import { $, conectar, corDo, el, festa, fita, isTv, manterAcesa, nota, petalas, pintar, porSelos, selo, voar, aoTocar } from "./comum.js";
 import { criarPalco } from "./palco.js";
 
 // Com ?sala=CODIGO esta é a tela de outra casa: mostra a festa, mas não comanda.
@@ -7,12 +7,12 @@ let canal, e, palco, fimEm = 0;
 fita($("calor"), () => (e?.vozes ?? []).map((v) => ({ id: v.cid, cor: corDo(v.selo), nivel: palco.nivelDe(v.cid) })));
 const todos = (sel, f) => document.querySelectorAll(sel).forEach(f);
 
-const controle = /Web0S|webOS|Tizen|SMART-TV|SmartTV|BRAVIA|Android TV|GoogleTV|AFT/i.test(navigator.userAgent);
-if (controle) $("travou").textContent = "Aperte OK para ligar o som";
+if (isTv) $("travou").textContent = "Aperte OK para ligar o som";
 
 async function minhaSala() {
   if (convidada) {
-    let tela = sessionStorage.getItem("oktavo.tela");
+    const pedida = new URLSearchParams(location.search).get("tela"); // link que já escolhe a tela
+    let tela = /^c-\w{4,12}$/.test(pedida ?? "") ? pedida : sessionStorage.getItem("oktavo.tela");
     if (!tela) sessionStorage.setItem("oktavo.tela", (tela = `c-${crypto.getRandomValues(new Uint32Array(1))[0].toString(16).padStart(8, "0")}`));
     return { t: "palco", codigo: convidada, tela };
   }
@@ -52,7 +52,7 @@ async function abrir() {
         const b = $("travou");
         if (b.hidden !== sim) return;
         b.hidden = !sim;
-        if (sim && controle) b.focus(); // o OK do controle cai direto no botão
+        if (sim && isTv) b.focus(); // o OK do controle cai direto no botão
       },
       aoEsperar: (sim) => { if ($("espere").hidden === sim) $("espere").hidden = !sim; },
     });
@@ -241,8 +241,8 @@ if (deAntes) {
   $("nova").hidden = false;
   $("nova").onclick = () => { sessionStorage.removeItem("oktavo.tv"); festa.largar("tv"); $("nova").hidden = true; abrir(); };
 }
-if (sessionStorage.getItem(convidada ? "oktavo.tela" : "oktavo.tv")) abrir();
-if (controle) {
+if ((isTv && convidada) || sessionStorage.getItem(convidada ? "oktavo.tela" : "oktavo.tv")) abrir(); // numa TV, menos um clique de controle
+if (isTv) {
   $("abrir").focus();
   // Sem nada selecionado, o OK do controle vale para o botão principal que estiver na tela.
   addEventListener("keydown", (ev) => {

@@ -10,6 +10,7 @@
   falta(A, "toReversed", function () { return this.slice().reverse(); });
   falta(A, "toSorted", function (f) { return this.slice().sort(f); });
   falta(String.prototype, "replaceAll", function (a, b) { return this.split(a).join(b); });
+  falta(Element.prototype, "checkVisibility", function () { return this.getClientRects().length > 0; });
   var n = 0;
   function contar(texto) {
     if (n++ > 4) return;

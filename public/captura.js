@@ -9,9 +9,16 @@ function muLaw(x) {
 }
 class Captura extends AudioWorkletProcessor {
   pacote = new Uint8Array(AMOSTRAS);
+  // Na mesma sala: som cru, na taxa do aparelho, em pedaços de 10 ms.
+  cru = new Int16Array(Math.round(sampleRate / 100)); m = 0; direto = false;
+  constructor() { super(); this.port.onmessage = ({ data }) => { this.direto = data.direto; this.m = 0; }; }
   n = 0; soma = 0; qtd = 0; fase = 0; pico = 0;
   process([entrada]) {
     for (const x of entrada[0] ?? []) {
+      if (this.direto) {
+        this.cru[this.m++] = Math.max(-1, Math.min(1, x)) * 32767;
+        if (this.m === this.cru.length) { const cru = this.cru.slice(); this.port.postMessage({ cru, taxa: sampleRate }, [cru.buffer]); this.m = 0; }
+      }
       this.soma += x; this.qtd++;
       this.fase += TAXA / sampleRate;
       if (this.fase < 1) continue;
