@@ -93,7 +93,10 @@ bun video/montar.ts $P video/oktavo.mp4
 
 ## Publicação
 
-O que está em https://oktavo.eliseu.dev ainda é a versão anterior, da branch `main`. Esta branch publica com `bun run build && wrangler deploy`, depois de `wrangler login`.
+No ar em https://oktavo.eliseu.dev, com `bun run build && wrangler deploy` (depois de `wrangler login`).
+
+- Conferir depois de publicar: `ADDRESS=https://oktavo.eliseu.dev bun tests/live.ts` e `ADDRESS=… bun tests/youtube.ts`.
+- A rota em `wrangler.jsonc` fica na frente do servidor anterior (branch `main`), que segue ligado: remover a rota traz a versão antiga de volta.
 
 ## TVs e fotos
 

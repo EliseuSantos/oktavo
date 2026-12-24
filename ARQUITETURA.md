@@ -1,6 +1,6 @@
 # Arquitetura: Svelte e Cloudflare
 
-Implementada nesta branch e testada no Mac. Falta publicar e provar em TV e iPhone de verdade. No ar ainda está o servidor em Bun.
+No ar em oktavo.eliseu.dev desde 24/12/2026. Provada com um iPhone e um Mac; falta a TV LG.
 
 | Parte | Hoje | Destino | Por quê |
 |---|---|---|---|
@@ -24,6 +24,6 @@ Implementada nesta branch e testada no Mac. Falta publicar e provar em TV e iPho
 
 ## Falta
 
-1. Entrar na conta da Cloudflare, criar a chave TURN e publicar num endereço de teste.
-2. Medir na TV LG e no iPhone; só então trocar o endereço.
+1. Criar a chave TURN: sem ela, a voz só chega quando a ligação direta fecha.
+2. Medir na TV LG.
 3. SFU quando houver três ou mais casas, para o celular enviar a voz uma vez só. Medir antes o atraso que ela soma.
