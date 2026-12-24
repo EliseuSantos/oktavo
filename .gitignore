@@ -8,3 +8,5 @@ video/*.mp4
 # publicação na infraestrutura própria
 publicar.sh
 *.local.md
+dist/
+.wrangler/

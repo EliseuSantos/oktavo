@@ -1,0 +1,96 @@
+import { expect, test } from "bun:test";
+import { createFeedbackDetector } from "./feedback-detector";
+import { JitterQueue } from "./jitter-queue";
+import { VoiceTreatment } from "./treatment";
+
+const RATE = 48000;
+/** Fake voice: 200 Hz with a harmonic. */
+const voice = (i: number, v: number) => v * (0.6 * Math.sin((i * 2 * Math.PI * 200) / RATE) + 0.4 * Math.sin((i * 2 * Math.PI * 400) / RATE));
+function run(t: VoiceTreatment, s: number, v: number) {
+  let peak = 0, jump = 0, before = 0;
+  const n = s * RATE;
+  for (let i = 0; i < n; i++) {
+    const y = t.process(voice(i, v));
+    if (i > n / 2) { peak = Math.max(peak, Math.abs(y)); jump = Math.max(jump, Math.abs(y - before)); }
+    before = y;
+  }
+  return { peak, jump };
+}
+
+test("a quiet voice rises and a loud one does not clip", () => {
+  expect(run(new VoiceTreatment(RATE), 3, 0.02).peak).toBeGreaterThan(0.12);
+  const loud = run(new VoiceTreatment(RATE), 3, 1);
+  expect(loud.peak).toBeLessThan(0.99);
+  const t = new VoiceTreatment(RATE);
+  t.volume = 2;
+  expect(run(t, 3, 1).peak).toBeLessThan(0.99);
+});
+
+test("music leaking into the microphone is not boosted when the person stops singing", () => {
+  const t = new VoiceTreatment(RATE);
+  const singing = run(t, 3, 0.2).peak;
+  const leak = run(t, 10, 0.015).peak; // only the leak, for 10 s
+  expect(20 * Math.log10(singing / leak)).toBeGreaterThan(28); // came in 22 dB below, leaves even lower
+});
+
+test("the first syllable after silence is neither swallowed nor clicks", () => {
+  const t = new VoiceTreatment(RATE);
+  run(t, 2, 0.2);
+  run(t, 2, 0);
+  let peak = 0;
+  for (let i = 0; i < 0.02 * RATE; i++) peak = Math.max(peak, Math.abs(t.process(voice(i, 0.2))));
+  expect(peak).toBeGreaterThan(0.2);
+  expect(run(t, 1, 0.2).jump).toBeLessThan(0.1);
+});
+
+test("detector: a steady howl is cut, a voice and a moving note are not", () => {
+  const spectrum = (peaks: [number, number][]) => { const e = new Float32Array(1024).fill(-100); for (const [i, db] of peaks) e[i] = db; return e; };
+  const detect = (f: (n: number) => Float32Array) => { const d = createFeedbackDetector(); for (let n = 0; n < 30; n++) { const i = d(f(n)); if (i >= 0) return i; } return -1; };
+  expect(detect(() => spectrum([[90, -15], [180, -50]]))).toBe(90);
+  expect(detect(() => spectrum([[20, -15], [40, -22], [60, -28]]))).toBe(-1);
+  expect(detect((n) => spectrum([[40 + (n % 6), -15]]))).toBe(-1);
+  expect(detect(() => spectrum([[90, -70]]))).toBe(-1);
+});
+
+/** Plays 20 s of raw voice arriving in 10 ms chunks, with network delay and a slightly different phone clock. */
+function playQueue(delayOf: (i: number) => number, drops: (i: number) => boolean, drift = 1) {
+  const f = new JitterQueue(RATE), arrivals: { at: number; seq: number }[] = [];
+  for (let i = 0; i < 2000; i++) if (!drops(i)) arrivals.push({ at: i * 10 * drift + delayOf(i), seq: i });
+  arrivals.sort((a, b) => a.at - b.at);
+  const block = new Float32Array(128), samples = new Int16Array(480).fill(8000), fills: number[] = [];
+  let k = 0, midway = 0;
+  for (let t = 0; t < 19_500; t += 128 / 48) {
+    while (k < arrivals.length && arrivals[k]!.at <= t) f.push(arrivals[k++]!.seq, samples, RATE);
+    f.pull(block);
+    if (!block.every(Number.isFinite)) throw new Error("invalid sound");
+    if (t < 10_000) midway = f.misses; else fills.push((f.filled / RATE) * 1000);
+  }
+  return { mean: fills.reduce((a, b) => a + b, 0) / fills.length, missesAtEnd: f.misses - midway };
+}
+const noLoss = () => false;
+test("queue: a good network barely waits", () => {
+  const r = playQueue((i) => (i * 7) % 3, noLoss);
+  expect(r.mean).toBeLessThan(25);
+  expect(r.missesAtEnd).toBe(0);
+});
+test("queue: Wi-Fi jitter up to 25 ms, with losses, settles without growing", () => {
+  const r = playQueue((i) => (i * 7919) % 26, (i) => i % 50 === 0);
+  expect(r.mean).toBeLessThan(60);
+  expect(r.missesAtEnd).toBeLessThan(8);
+});
+test("queue: a faster phone clock and a 300 ms stall do not pile up delay", () => {
+  const r = playQueue((i) => (i > 300 && i < 330 ? (330 - i) * 10 : 2), noLoss, 0.9998);
+  expect(r.mean).toBeLessThan(30);
+});
+test("queue: a TV pulling 43 ms at once does not keep missing", () => {
+  const f = new JitterQueue(RATE, 0.0427 * RATE), samples = new Int16Array(480).fill(8000), block = new Float32Array(128);
+  let k = 0, midway = 0;
+  for (let n = 0; n < 400; n++) {
+    const t = (n * 2048) / 48;
+    while (k * 10 + ((k * 7) % 4) <= t) f.push(k++, samples, RATE);
+    for (let i = 0; i < 16; i++) f.pull(block);
+    if (n === 200) midway = f.misses;
+  }
+  expect(f.misses - midway).toBe(0);
+  expect((f.filled / RATE) * 1000).toBeLessThan(40);
+});

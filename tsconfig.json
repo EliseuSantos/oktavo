@@ -1,1 +1,8 @@
-{ "compilerOptions": { "strict": true, "noEmit": true, "module": "esnext", "moduleResolution": "bundler", "target": "esnext", "types": ["bun"], "skipLibCheck": true, "noUncheckedIndexedAccess": true }, "include": ["src"] }
+{
+  "compilerOptions": {
+    "strict": true, "noEmit": true, "module": "esnext", "moduleResolution": "bundler", "target": "esnext",
+    "skipLibCheck": true, "noUncheckedIndexedAccess": true, "verbatimModuleSyntax": true, "allowImportingTsExtensions": true
+  },
+  "files": [],
+  "references": []
+}
