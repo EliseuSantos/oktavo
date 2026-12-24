@@ -276,7 +276,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       await ana.click("#noMic");
       await tv.waitForFunction(() => document.body.dataset.phase === "singing");
       for (let i = 0; i < 3; i++) { await bia.click("[data-reaction=fire]"); await Bun.sleep(300); }
-      await caio.click("[data-reaction=love]");
+      for (const p of [bia, caio]) await p.click("[data-reaction=encore]");
       await t.text(ana, "#mood", /aplauso|plateia|gostando/);
       await t.toEnd(tv);
       await bia.getByRole("button", { name: "Nota 5" }).click();
@@ -285,10 +285,20 @@ const scenarios: Record<string, () => Promise<void>> = {
       await Bun.sleep(700);
       await t.shot(tv, "03-tv-jury");
       await caio.getByRole("button", { name: "Nota 4" }).click();
-      await t.text(tv, "#revealApplause", "4 aplausos");
+      await t.text(tv, "#revealApplause", "5 aplausos da plateia, que pediu bis!");
       await Bun.sleep(2600);
       await t.shot(tv, "04-tv-applause");
       t.ok(true, "the score comes with the audience's applause");
+      await ana.click("#encore");
+      await t.text(ana, "#toast", "Tá na fila");
+      await t.tab(ana, "Queue");
+      await t.text(ana, "#queue", "Big Buck Bunny");
+      t.ok(!(await ana.locator("#encore").count()), "the audience asks for an encore and one tap puts the song back in the queue");
+      await ana.getByRole("button", { name: /Chamar para dueto/ }).click();
+      await ana.click("#drawPartner");
+      await t.text(ana, "#toast", /Convite enviado para (Bia|Caio)/);
+      t.ok(true, "the room draws a duet partner");
+      await t.tab(ana, "Stage");
       await bia.locator("#noMic").click();
       await tv.waitForFunction(() => document.body.dataset.phase === "singing");
       await t.toEnd(tv);
@@ -301,6 +311,7 @@ const scenarios: Record<string, () => Promise<void>> = {
       await t.text(tv, "#awards", "Mais aplaudido");
       await t.tab(caio, "Stage");
       await t.text(caio, "#awards", "Nota mais alta");
+      t.ok(await caio.locator("#shareList").isVisible(), "the set list can be sent from the summary");
       await Bun.sleep(4500);
       await t.shot(tv, "05-tv-awards");
       await caio.locator("#awards").scrollIntoViewIfNeeded();

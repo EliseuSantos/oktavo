@@ -23,9 +23,9 @@ export type SongView = Video & {
 export type PersonView = {
   id: string; name: string; badge: number; face: Face; present: boolean; songs: number; average: number | null;
 };
-/** `applause` counts the reactions the audience sent during the song. */
-export type Performance = Video & { name: string; people: string[]; faces: Face[]; score: number | null; applause: number };
-export type Result = { name: string; people: string[]; faces: Face[]; title: string; score: number | null; applause: number };
+/** `applause` counts the reactions the audience sent during the song; `encore` says that at least half of it asked for one more. */
+export type Performance = Video & { name: string; people: string[]; faces: Face[]; score: number | null; applause: number; encore: boolean };
+export type Result = { name: string; people: string[]; faces: Face[]; title: string; score: number | null; applause: number; encore: boolean };
 
 export type PartyView = {
   code: string; phase: Phase; paused: boolean; remainingMs: number;

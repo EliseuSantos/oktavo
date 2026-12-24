@@ -262,3 +262,20 @@ test("dare: only a singer draws, only before the song, and drawing again changes
   expect(p.current!.dare).toBe(kept);
   expect(p.view().current!.dare).toBe(kept);
 });
+
+test("encore: half of the audience asking is enough, and it does not leak into the next song", () => {
+  const { p, ids: [a, b, c, d] } = setup("Ana", "Bia", "Caio", "Duda") as unknown as { p: Party; ids: string[] };
+  const sing = (who: string, title: string, fans: string[]) => {
+    p.add(who, video(title));
+    p.start(who);
+    for (const fan of fans) p.applaud(fan, "encore");
+    p.applaud(who, "encore"); // the singer cannot ask for their own
+    p.finish(p.current!.key);
+    for (const id of [a, b, c, d]) if (id !== who) p.vote(id!, 4);
+    return p.result!.encore;
+  };
+  expect(sing(a!, "a1", [b!])).toBe(false); // one of three
+  expect(sing(a!, "a2", [b!, c!, b!])).toBe(true); // two of three, the repeat counts once
+  expect(sing(b!, "b1", [])).toBe(false);
+  expect(p.history.map((h) => h.encore)).toEqual([false, true, false]);
+});

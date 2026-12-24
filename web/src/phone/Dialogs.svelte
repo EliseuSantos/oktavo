@@ -6,6 +6,7 @@
   import Dialog from "./Dialog.svelte";
   import { useParty } from "./party.svelte";
   const party = useParty();
+  const DRAW = "draw"; // the room picks the partner
 
   let profile: Dialog, person: Dialog, duet: Dialog, sure: Dialog;
   let name = $state(""), badge = $state(0), photo = $state.raw<string | null>(null);
@@ -39,7 +40,8 @@
       if (yes) party.send({ t: "invite", key: song.key, id: null });
       return;
     }
-    const id = await duet.ask();
+    const answer = await duet.ask(), others = party.here.filter((p) => p.id !== party.me);
+    const id = answer === DRAW ? others[Math.floor(Math.random() * others.length)]?.id : answer;
     if (id && party.send({ t: "invite", key: song.key, id })) party.say(`Convite enviado para ${party.nameOf(id)}.`);
   }
   export async function leave() { if (await confirm("Sair da festa?", "Suas músicas saem da fila.", "Sair")) party.leave(); }
@@ -61,6 +63,7 @@
 </Dialog>
 <Dialog id="duetDialog" title="Cantar com quem?" bind:this={duet}>
   <div id="duetList" class="list">{#each party.here.filter((p) => p.id !== party.me) as p (p.id)}<button value={p.id}>{p.name}</button>{/each}</div>
+  {#if party.here.length > 2}<button id="drawPartner" value={DRAW} data-icon="dice">Sortear alguém</button>{/if}
   <button value="" class="quiet">Voltar</button>
 </Dialog>
 <Dialog id="sureDialog" title={question.title} bind:this={sure}>

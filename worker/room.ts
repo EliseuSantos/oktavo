@@ -280,7 +280,7 @@ export class Room extends DurableObject<Env> {
     const notes = this.notes(ws), person = party.people.get(who);
     if (!person || !REACTIONS.includes(kind) || Date.now() - notes.reactedAt < 250) return;
     notes.reactedAt = Date.now();
-    party.applaud(who);
+    party.applaud(who, kind);
     this.sendTo((c) => Boolean(c.isScreen) || party.sings(c.id), { t: "reaction", kind, name: person.name, badge: person.badge });
   }
 

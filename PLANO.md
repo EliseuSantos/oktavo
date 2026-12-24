@@ -18,6 +18,12 @@ Atualizado em 24/12/2026. A ordem é a de prioridade: primeiro o que impede uma 
 - **Júri na TV:** o emblema de cada pessoa acende quando o voto dela chega.
 - **Desafios:** quem vai cantar pode sortear um desafio, que aparece na TV e nos celulares.
 
+## Feito depois (ideias de noites de karaokê e jogos de festa)
+
+- **Bis:** se metade da plateia pede bis, a TV anuncia e quem cantou põe a música de volta na fila com um toque.
+- **Sortear a dupla:** ao chamar para dueto, a sala pode escolher o par.
+- **Lista da festa:** o resumo envia a lista do que foi cantado, com os links.
+
 ## 1. Provar nos aparelhos de verdade
 
 Tudo o que mede atraso e som foi feito com som simulado, neste Mac.
@@ -47,6 +53,8 @@ Tudo o que mede atraso e som foi feito com som simulado, neste Mac.
 ## 4. Palco mais vivo
 
 - **Prêmios no cartaz da festa:** hoje o cartaz compartilhado só traz as notas.
+- **Tema da noite:** o anfitrião escolhe um tema (anos 80, sofrência) que aparece na TV e guia as sugestões.
+- **Plateia sem cantar:** quem só quer assistir entra como plateia, vota e reage, sem ocupar lugar na fila.
 - **Batalha:** duas pessoas cantam a mesma música e a plateia escolhe.
 - **Modo surpresa:** a música sorteada só aparece na hora de cantar.
 - **Gravar o áudio da apresentação** para ouvir ou compartilhar depois (pede consentimento de quem canta).

@@ -3,7 +3,7 @@ import type { Performance, PersonView } from "../../../../shared/protocol";
 import { awards } from "./awards";
 
 const sang = (name: string, people: string[], score: number | null, applause: number): Performance =>
-  ({ id: name, title: `Song of ${name}`, channel: "c", name, people, faces: people.map(() => 0), score, applause });
+  ({ id: name, title: `Song of ${name}`, channel: "c", name, people, faces: people.map(() => 0), score, applause, encore: false });
 const person = (id: string, name: string): PersonView => ({ id, name, badge: 0, face: 0, present: true, songs: 1, average: null });
 const people = [person("a", "Ana"), person("b", "Bia"), person("c", "Caio")];
 

@@ -1,6 +1,6 @@
 // The rules of a party: no network, no timers. The room calls `tick` when `deadline` is due.
 import { DARES } from "../shared/dares";
-import { BADGE_COUNT, type Face, type PartyView, type Performance, type Phase, type Result, type SongView, type Video } from "../shared/protocol";
+import { BADGE_COUNT, type ReactionKind, type Face, type PartyView, type Performance, type Phase, type Result, type SongView, type Video } from "../shared/protocol";
 
 export type Song = Video & { key: number; owner: string; round: number; partner: string | null; invited: string | null; dare: number | null };
 export type Person = {
@@ -14,7 +14,7 @@ export type Snapshot = {
   people: Person[]; host: string | null; queue: Song[]; current: Song | null; phase: Phase; paused: boolean;
   result: Result | null; history: Performance[]; performed: number; ended: boolean;
   lights: string[]; banned: string[]; votes: [string, number][]; nextKey: number; round: number; deadline: number;
-  applause?: number; // absent in rooms saved before it existed
+  applause?: number; encores?: string[]; // absent in rooms saved before they existed
 };
 
 export const QUEUE_LIMIT = 5;
@@ -51,6 +51,8 @@ export class Party {
   private votes = new Map<string, number>();
   /** Reactions the audience sent to the song on stage. */
   private applause = 0;
+  /** Who asked for an encore of the song on stage. */
+  private encores = new Set<string>();
   private nextKey = 1;
   private round = 1;
 
@@ -238,8 +240,10 @@ export class Party {
   }
 
   /** The audience reacted. Counted without telling everyone: the total shows with the score. */
-  applaud(by: string) {
-    if ((this.phase === "singing" || this.phase === "voting") && this.people.has(by) && !this.sings(by)) this.applause++;
+  applaud(by: string, kind?: ReactionKind) {
+    if ((this.phase !== "singing" && this.phase !== "voting") || !this.people.has(by) || this.sings(by)) return;
+    this.applause++;
+    if (kind === "encore") this.encores.add(by);
   }
 
   pause(by: string, paused: boolean) {
@@ -322,18 +326,19 @@ export class Party {
     const { code, host, queue, current, phase, paused, result, history, performed, ended, nextKey, round, deadline, applause } = this;
     return {
       code, host, queue, current, phase, paused, result, history, performed, ended, nextKey, round, deadline, applause,
-      people: [...this.people.values()], lights: [...this.lights], banned: [...this.banned], votes: [...this.votes],
+      people: [...this.people.values()], lights: [...this.lights], banned: [...this.banned], votes: [...this.votes], encores: [...this.encores],
     };
   }
 
   static restore(code: string, saved: Snapshot, changed?: () => void, durations?: Durations, now?: () => number) {
     const party = new Party(code, changed, durations, now);
-    const { code: _code, people, lights, banned, votes, ...rest } = saved;
+    const { code: _code, people, lights, banned, votes, encores = [], ...rest } = saved;
     Object.assign(party, rest);
     party.people = new Map(people.map((p) => [p.id, p]));
     party.lights = new Set(lights);
     party.banned = new Set(banned);
     party.votes = new Map(votes);
+    party.encores = new Set(encores);
     return party;
   }
 
@@ -379,15 +384,17 @@ export class Party {
     const who = { name: this.names(this.current!), people: this.singers(this.current!), faces: this.faces(this.current!) };
     if (score !== null) for (const singer of who.people) this.people.get(singer)?.scores.push(score);
     this.performed++;
-    const applause = this.applause;
-    this.history.push({ id, title, channel, ...who, score, applause });
+    const applause = this.applause, audience = this.voters().length;
+    const encore = this.encores.size > 0 && this.encores.size * 2 >= audience;
+    this.history.push({ id, title, channel, ...who, score, applause, encore });
     if (this.history.length > HISTORY_LIMIT) this.history.shift();
-    this.callNext({ ...who, title, score, applause });
+    this.callNext({ ...who, title, score, applause, encore });
   }
   private callNext(result: Result | null = null) {
     this.result = result;
     this.votes.clear();
     this.applause = 0;
+    this.encores.clear();
     this.current = this.queue.shift() ?? null;
     if (!this.current) return this.enter("idle");
     this.round = Math.max(this.round, this.current.round);

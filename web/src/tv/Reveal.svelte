@@ -33,5 +33,5 @@
   <p id="revealName" role="heading" aria-level="1">{result.name}</p>
   <b id="revealScore" class="final-score">{formatScore(shown)}</b>
   <p id="revealPhrase" class="song">{score >= 4.5 ? "Arrasou!" : score >= 3.5 ? "Mandou bem!" : score >= 2.5 ? "Foi com coragem." : "O que vale é cantar."}</p>
-  {#if applause}<p id="revealApplause" class="applause">{applause === 1 ? "1 aplauso" : `${applause} aplausos`} da plateia</p>{/if}
+  {#if applause}<p id="revealApplause" class="applause">{applause === 1 ? "1 aplauso" : `${applause} aplausos`} da plateia{result.encore ? ", que pediu bis!" : ""}</p>{/if}
 </section>

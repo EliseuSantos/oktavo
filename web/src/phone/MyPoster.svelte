@@ -9,6 +9,8 @@
   const signature = $derived(mine ? JSON.stringify(mine) : "");
   const fresh = $derived(mine !== undefined && mine === party.room?.history.at(-1)); // just sang: comes before the stage
   let canvas = $state<HTMLCanvasElement>(), failed = $state("");
+  /** The audience asked for one more, and the song is not on its way back yet. */
+  const encore = $derived(Boolean(mine?.encore && fresh && mine.people[0] === party.me && !party.room?.queue.some((s) => s.id === mine.id) && party.song?.id !== mine.id));
 
   $effect(() => {
     if (!signature || !canvas) return;
@@ -25,6 +27,7 @@
     <div>
       <h2 id="posterTitle" class="title">Seu cartaz</h2>
       <p id="posterText" class="muted">{mine.title}, nota {formatScore(mine.score!)}</p>
+      {#if encore}<button id="encore" class="primary" disabled={party.busy === "encore"} onclick={() => party.addSong(`https://youtu.be/${mine.id}`, "encore")}>Pediram bis: cantar de novo</button>{/if}
       <button id="sharePoster" onclick={() => canvas && sharePoster(canvas, "palco", (t) => party.say(t))}>Compartilhar</button>
     </div>
   </section>
