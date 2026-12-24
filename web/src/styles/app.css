@@ -76,7 +76,7 @@ input[type="range"]::-moz-range-thumb { width: 26px; height: 26px; border-radius
 input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.2); }
 progress { appearance: none; -webkit-appearance: none; width: 100%; height: 6px; border: 0; border-radius: 99px; overflow: hidden; background: var(--line); }
 progress::-webkit-progress-bar { background: transparent; }
-progress::-webkit-progress-value { background: currentColor; border-radius: 99px; transition: inline-size .6s linear; }
+progress::-webkit-progress-value { background: currentColor; border-radius: 99px; } /* no transition: its width would lay the page out on every frame */
 progress::-moz-progress-bar { background: currentColor; }
 
 .row { display: flex; gap: 10px; }
@@ -99,8 +99,9 @@ progress::-moz-progress-bar { background: currentColor; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* badge: each person's medal, in the colour of their spotlight gel */
-.badge { flex: none; display: inline-block; width: 2.5rem; aspect-ratio: 1; }
-.badge svg { display: block; width: 100%; height: 100%; }
+.badge { flex: none; display: inline-block; width: 2.5rem; }
+.badge::before { content: ""; display: block; padding-top: 100%; } /* square: old TVs have no aspect-ratio */
+.badge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .badge { position: relative; } .badge img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; border: max(2px, .09em) solid var(--gel); background: var(--gel); }
 .photos { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; } .face { display: grid; place-items: center; } .face .badge { width: 84px; }
 .badges { display: inline-flex; flex: none; }
@@ -403,7 +404,7 @@ body:not([data-phase="singing"]) .controls { top: 11vh; }
 .bar { position: relative; z-index: 3; background: var(--night); display: flex; align-items: center; gap: 2vw; padding: 1.6vh 5vw 5vh; animation: enter .7s var(--ease-out); }
 .bar .qr { width: 10vh; flex: none; } .bar .qr svg { border-radius: 8px; }
 .bar > .code { flex: none; }
-.progress-line { position: absolute; inset: 0 0 auto; height: 4px; background: var(--petal); transform: scaleX(0); transform-origin: 0 50%; transition: transform .5s linear; }
+.progress-line { position: absolute; inset: 0 0 auto; height: 4px; background: var(--petal); transform: scaleX(0); transform-origin: 0 50%; }
 .bar .badge { width: 7vh; } .bar .badges:empty { display: none; } .bar .badges .badge + .badge { margin-left: -2vh; }
 .bar .badges + .now { margin-left: -1vw; }
 .now { flex: none; max-width: 28vw; display: grid; }

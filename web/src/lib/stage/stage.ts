@@ -18,6 +18,12 @@ const OFFSET_KEY = "oktavo.offset";
 const COARSE = 0.25; // seconds of difference that call for a pause or a jump
 const FINE = 0.035; // difference nobody notices
 
+/** Downloads what a stage needs, so that opening one does not wait for the network. */
+export function prepareStage() {
+  loadYouTube().catch(() => {}); // opening the stage tries again and tells the person
+  fetch(playbackUrl).catch(() => {});
+}
+
 export async function createStage(host: HTMLElement, { send, now, synced, onBlocked, onWaiting }: StageOptions) {
   // Born before any await, so that the person's touch counts.
   const ctx = new AudioContext({ latencyHint: 0 });

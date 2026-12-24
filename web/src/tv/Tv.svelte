@@ -3,7 +3,7 @@
   import type { Result, RoomState } from "../../../shared/protocol";
   import { connect, type Connection, type Incoming } from "../lib/connection";
   import { isTv, keepAwake, onUserGesture } from "../lib/platform";
-  import { createStage, type Stage } from "../lib/stage/stage";
+  import { createStage, prepareStage, type Stage } from "../lib/stage/stage";
   import { Countdown } from "../lib/ui/countdown.svelte";
   import FloatingReactions from "../lib/ui/FloatingReactions.svelte";
   import Scenery from "../lib/ui/Scenery.svelte";
@@ -17,6 +17,7 @@
   import Summary from "./Summary.svelte";
   import Voting from "./Voting.svelte";
 
+  const loadQr = () => import("../lib/ui/qr");
   const REVEAL_MS = 5000;
   const saved = previousParty();
 
@@ -48,7 +49,7 @@
     busy = true;
     failure = "";
     try {
-      const [place, { qrSvg }] = await Promise.all([findPlace(), import("../lib/ui/qr")]);
+      const [place, { qrSvg }] = await Promise.all([findPlace(), loadQr()]);
       if (!place) return fail("Esse código não é válido.");
       code = place.code;
       qr = qrSvg(`${location.origin}/s/${place.code}?t=${place.screen}`);
@@ -103,6 +104,8 @@
   onMount(() => {
     if ((isTv && guestOf) || wasOpen()) void open(); // on a TV, one click less with the remote
     if (isTv) openButton?.focus();
+    // Everything the touch will need, fetched while the person reads the screen.
+    requestAnimationFrame(() => setTimeout(() => { prepareStage(); void loadQr(); }));
 
     // Any touch or key on the remote turns the sound on.
     const stopListening = onUserGesture(() => { if (blocked) stage?.unlock(); });

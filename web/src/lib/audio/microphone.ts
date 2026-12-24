@@ -18,6 +18,9 @@ const AUDIBLE = 0.004;
 const forSinging = (sdp: string) =>
   sdp.replace(/(a=fmtp:\d+ [^\r\n]*minptime=10[^\r\n]*)/, (line) => `${line.replace(/;?useinbandfec=1/, "")};useinbandfec=0;usedtx=0;maxaveragebitrate=96000;cbr=0\r\na=ptime:10`);
 
+/** Fetched before the first touch: the microphone opens without waiting for the network. */
+export const prepareMicrophone = () => { fetch(captureUrl).catch(() => {}); };
+
 export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) => unknown; onChange: () => void }) {
   const peers = new Map<string, Peer>();
   let stream: MediaStream | null = null, context: AudioContext | null = null, capture: AudioWorkletNode | null = null;

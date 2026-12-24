@@ -4,17 +4,21 @@ import { isTv, prefersReducedMotion } from "../platform";
 export type RibbonVoice = { id: string; level: number; color: string };
 const HISTORY = 28;
 const LAYERS = [[5.2, 3.1, 0, 0.95], [7.7, -2.3, 2.1, 0.5], [3.6, 1.7, 4.2, 0.28]] as const;
-const FRAME_GAP = isTv ? 60 : 0; // about 15 fps is enough across the room
+const FRAME_GAP = isTv ? 60 : 0; // about 15 fps is enough across the room, and the TV rests in between
 const STEPS = isTv ? 24 : 60;
 
 export function drawRibbon(canvas: HTMLCanvasElement, read: () => RibbonVoice[]) {
   const c = canvas.getContext("2d")!, histories = new Map<string, Float32Array>();
-  let sampledAt = 0, phase = 0, before = 0, frame = 0;
+  let sampledAt = 0, phase = 0, before = 0, frame = 0, timer: ReturnType<typeof setTimeout> | undefined, width = 0, height = 0;
+  // Asking the page for the size on every frame would force a layout.
+  const sizes = new ResizeObserver(([entry]) => { ({ width, height } = entry!.contentRect); });
+  sizes.observe(canvas);
 
+  const request = () => { frame = requestAnimationFrame(draw); };
+  const next = () => { if (FRAME_GAP) timer = setTimeout(request, FRAME_GAP); else request(); };
   function draw(time: number) {
-    frame = requestAnimationFrame(draw);
-    if (time - before < FRAME_GAP) return;
-    const elapsed = Math.min(80, time - before), width = canvas.clientWidth, height = canvas.clientHeight;
+    next();
+    const elapsed = Math.min(80, time - before);
     before = time;
     if (!width || document.hidden) return;
     const voices = read(), dpr = isTv ? 1 : Math.min(2, devicePixelRatio), w = Math.round(width * dpr), h = Math.round(height * dpr);
@@ -50,6 +54,6 @@ export function drawRibbon(canvas: HTMLCanvasElement, read: () => RibbonVoice[])
     c.globalAlpha = 1;
     if (histories.size > voices.length) for (const id of histories.keys()) if (!voices.some((v) => v.id === id)) histories.delete(id);
   }
-  frame = requestAnimationFrame(draw);
-  return () => cancelAnimationFrame(frame);
+  request();
+  return () => { cancelAnimationFrame(frame); clearTimeout(timer); sizes.disconnect(); };
 }

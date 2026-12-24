@@ -113,3 +113,20 @@ test("packets: half the size of raw sound, clean, and a lost one comes back from
     expect(queue.lost).toBe(0);
   }
 });
+
+test("queue: a block that arrives after the next one still plays in its place", () => {
+  const f = new JitterQueue(RATE), out = new Float32Array(128), heard: number[] = [];
+  const order = Array.from({ length: 40 }, (_, i) => i).sort((a, b) => a - (a % 8 === 3 ? 1 : 0) * -1.5 - (b - (b % 8 === 3 ? 1 : 0) * -1.5));
+  for (const n of order.slice(0, 5)) f.push(n, new Int16Array(480).fill((n + 1) * 500), RATE);
+  let next = 5;
+  for (let t = 0; t < 35 * 480; t += 128) { while (next < order.length && next * 480 <= t + 5 * 480) { const n = order[next++]!; f.push(n, new Int16Array(480).fill((n + 1) * 500), RATE); } f.pull(out); heard.push(out[64]!); }
+  expect(f.lost).toBe(0);
+  const settled = heard.slice(10);
+  expect(settled.every((x, i) => i === 0 || x >= settled[i - 1]! - 0.001)).toBe(true); // each block is louder than the one before: any swap shows
+});
+
+test("queue: with spikes that keep coming back, it stops cutting", () => {
+  const spiky = (i: number) => (i % 170 === 0 ? 40 : (i * 7) % 8);
+  const r = playQueue(spiky, noLoss);
+  expect(r.missesAtEnd).toBeLessThan(3);
+});

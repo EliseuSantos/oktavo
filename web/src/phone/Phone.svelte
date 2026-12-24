@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
+  import { prepareMicrophone } from "../lib/audio/microphone";
   import { onUserGesture, setAudioSession } from "../lib/platform";
   import { colorOf } from "../lib/ui/badges";
   import Dialogs from "./Dialogs.svelte";
@@ -32,6 +33,7 @@
   });
 
   onMount(() => {
+    requestAnimationFrame(() => setTimeout(prepareMicrophone));
     setAudioSession("playback");
     Object.assign(window, { oktavo: () => ({ ...party.stage?.metrics(), peers: party.mic.connectionStates() }) }); // diagnostics from the console
     return onUserGesture(() => { party.mic.wake(); if (party.blocked) party.stage?.unlock(); });

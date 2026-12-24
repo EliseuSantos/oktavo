@@ -59,6 +59,7 @@ Tudo é opcional e vai como segredo do Worker (`wrangler secret put NOME`):
 - `bun tests/sound.ts`: atraso da voz direta, pelo TURN e com perda.
 - `bun tests/sync.ts`: todos no mesmo ponto do vídeo, com aparelhos lentos, hora errada, anúncio e pausa.
 - `bun tests/screens.ts`: acessibilidade e tamanhos de tela. `bun tests/motion.ts`: fluidez.
+- `bun tests/perf.ts`: abertura, processador durante a música e fila da voz em redes simuladas (`load`, `song`, `queue`).
 - `bun tests/youtube.ts`: sincronia com o player real (precisa de internet).
 
 ## Código

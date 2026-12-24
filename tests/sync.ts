@@ -70,6 +70,9 @@ const scenarios: Record<string, () => Promise<void>> = {
       const late = await screen(t, "Late TV", code);
       check(t, "joined midway, with the wrong time", await align(tv, late), 5);
       const bia = await t.person("Bia", code, undefined, true);
+      const entered = performance.now();
+      await bia.waitForFunction(() => (window as any).__player); // its stage opens by itself, after the person is in
+      console.log(`    the player shows up ${Math.round(performance.now() - entered)} ms after entering`);
       check(t, "phone joined midway, with the wrong time", await align(tv, bia), 6);
       await slow.evaluate(() => (window as any).__player.stall(3000));
       await Bun.sleep(3100);

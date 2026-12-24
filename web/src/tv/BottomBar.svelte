@@ -13,7 +13,7 @@
   let line: HTMLElement;
   $effect(() => {
     if (!singing) { line.style.transform = "scaleX(0)"; return; }
-    const timer = setInterval(() => { line.style.transform = `scaleX(${stage?.progress() ?? 0})`; }, 500);
+    const timer = setInterval(() => { line.style.transform = `scaleX(${stage?.progress() ?? 0})`; }, 250); // steps of a pixel or two: a transition would keep the page animating the whole song
     return () => clearInterval(timer);
   });
   const readVoices = () => party.voices.map((v) => ({ id: v.cid, color: colorOf(v.badge), level: stage?.levelOf(v.cid) ?? 0 }));
