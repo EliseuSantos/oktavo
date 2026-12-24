@@ -9,6 +9,8 @@ export interface Env {
   ASSETS: Fetcher;
   ROOMS: DurableObjectNamespace<Room>;
   NEARBY: DurableObjectNamespace<Nearby>;
+  /** Optional: lets the maintainer read a room's diagnostics. */
+  DIAGNOSTICS_KEY?: string;
   /** Few actions per minute and address: opening rooms, sending photos, reporting errors. */
   SLOW_LIMIT: RateLimit;
   /** Generous, because a whole party shares one Wi-Fi address. */
@@ -57,6 +59,14 @@ export default {
       const headers = new Headers(request.headers);
       headers.set("x-network", await networkKey(addressOf(request)));
       return room(socket[1]!.toUpperCase()).fetch(new Request(request, { headers }));
+    }
+
+    // For the maintainer only, and only where a key was set as a secret.
+    const diagnosed = /^\/api\/diagnostics\/([A-Za-z0-9]{5})$/.exec(pathname);
+    if (diagnosed && request.method === "GET") {
+      const key = request.headers.get("x-diagnostics-key") ?? "";
+      if (!env.DIAGNOSTICS_KEY || key.length !== env.DIAGNOSTICS_KEY.length || !(crypto.subtle as SubtleCrypto & { timingSafeEqual(a: BufferSource, b: BufferSource): boolean }).timingSafeEqual(new TextEncoder().encode(key), new TextEncoder().encode(env.DIAGNOSTICS_KEY))) return new Response(null, { status: 404 });
+      return Response.json(await room(diagnosed[1]!.toUpperCase()).readDiagnostics(Number(url.searchParams.get("from")) || 0), { headers: { "Cache-Control": "no-store" } });
     }
 
     if (pathname === "/api/nearby" && request.method === "GET") {

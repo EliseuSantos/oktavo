@@ -6,7 +6,7 @@ export async function startServer(port: number, storage: string, vars: Record<st
   const base = `http://localhost:${port}`;
   const args = ["node_modules/.bin/wrangler", "dev", "--port", String(port), "--inspector-port", String(port + 10_000), "--persist-to", storage, "--log-level", "warn", "--show-interactive-dev-session=false"];
   for (const [k, v] of Object.entries(vars)) args.push("--var", `${k}:${v}`);
-  const child = Bun.spawn(args, { env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" }, stdin: "ignore", stdout: "ignore", stderr: "inherit" });
+  const child = Bun.spawn(args, { env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1" }, stdin: "ignore", stdout: process.env.SERVER_LOG ? "inherit" : "ignore", stderr: "inherit" });
   for (let i = 0; ; i++) {
     if (await fetch(base).then((r) => r.ok, () => false)) break;
     if (i > 200) { child.kill(); throw new Error("the server did not start"); }

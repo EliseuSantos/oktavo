@@ -40,7 +40,7 @@ export async function environment(name: string, port: number, root: string, onCo
   mkdirSync(shots, { recursive: true });
   const errors: string[] = [];
   let steps = 0, server: Awaited<ReturnType<typeof startServer>>;
-  const start = async () => { server = await startServer(port, `${shots}/data`, vars); };
+  const start = async () => { server = await startServer(port, `${shots}/data`, { DIAGNOSTICS_KEY: "test-key", ...vars }); };
   await start();
   const base = `http://localhost:${port}`;
   const chrome = await chromium.launch({ channel: "chrome", headless: process.env.SHOW !== "1", args: [process.env.BLOCK_SOUND ? "--autoplay-policy=document-user-activation-required" : "--autoplay-policy=no-user-gesture-required"] });

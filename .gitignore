@@ -5,9 +5,9 @@ dados/
 # local tool state stays out; the shared skills go in
 .claude/*
 !.claude/skills/
-# vídeos prontos são pesados, e um deles usa gravação comercial
-video/*.mp4
-# publicação na infraestrutura própria
+# the presentation video and the scripts that made it, written for the first version of the app
+video/
+# publishing to a private server, no longer used
 publicar.sh
 *.local.md
 dist/

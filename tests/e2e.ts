@@ -30,6 +30,10 @@ const scenarios: Record<string, () => Promise<void>> = {
       await t.shot(tv, "04-tv-singing");
       await t.shot(ana, "05-phone-on-stage");
       await t.shot(bia, "06-phone-audience");
+      await Bun.sleep(4500);
+      const said = await (await fetch(`${t.base}/api/diagnostics/${code}`, { headers: { "x-diagnostics-key": "test-key" } })).json() as string[];
+      t.ok(said.some((l) => l.includes('"what":"live"') && l.startsWith("", 9) && l.includes("screen")) && said.some((l) => l.includes('"what":"mic"')), `while someone sings, the screen and the phone report what they measure (${said.length} lines)`);
+      t.ok((await fetch(`${t.base}/api/diagnostics/${code}`)).status === 404, "and nobody reads that without the key");
       await t.toEnd(tv);
       await bia.locator("#vote").waitFor();
       await t.shot(bia, "07-phone-voting");

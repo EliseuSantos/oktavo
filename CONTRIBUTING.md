@@ -31,5 +31,6 @@ Nothing is required to run locally. Optional secrets (`YOUTUBE_API_KEY` for sear
 
 - `CLAUDE.md`: layout, conventions and commands. It is written for AI coding agents and reads fine for people.
 - `docs/LEARNINGS.md`: what we found out about latency, feedback, sync, old TVs and iPhones.
-- `PLANO.md`: the roadmap, in Portuguese.
+- `docs/ROADMAP.md`: what comes next.
+- `docs/ARCHITECTURE.md` and `docs/PRODUCT.md`: how it is built and why.
 - `.claude/skills/`: step-by-step recipes for agents (testing, measuring voice latency).

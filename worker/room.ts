@@ -29,6 +29,7 @@ const EMPTY_ROOM_TTL = HOUR / 2;
 const ROOM_TTL = 6 * HOUR;
 const HOST_PATIENCE = 60_000;
 const STALL_PATIENCE = 25_000; // longer than an ad that cannot be skipped
+const MAX_KEPT = 2000;
 const MAX_REPORTS = 900; // half an hour of singing, one every 2 s
 const ANNOUNCE_EVERY = 45_000; // well inside the time a stage stays listed
 const BURST = 200, PER_SECOND = 40;
@@ -37,6 +38,8 @@ const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(ma
 
 export class Room extends DurableObject<Env> {
   private party: Party | null = null;
+  /** The latest reports from screens and singers, kept in memory only: what a maintainer reads to explain a bad night. */
+  private readonly diagnostics: string[] = [];
   private tvToken = "";
   private volumes = DEFAULT_VOLUMES;
   private clock: Clock | null = null;
@@ -124,6 +127,9 @@ export class Room extends DurableObject<Env> {
 
   // ---------- sockets ----------
 
+  /** Reads, from a position on, what screens and singers reported. */
+  readDiagnostics(from = 0) { return this.diagnostics.slice(from); }
+
   override async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
     const conn = this.conns.get(ws);
     if (!conn || !this.party || typeof raw !== "string" || raw.length > 16_384 || !this.spend(ws)) return;
@@ -192,7 +198,11 @@ export class Room extends DurableObject<Env> {
       case "signal": return this.relaySignal(conn, m);
       case "hearing": return this.relayHearing(conn, m);
       case "report":
-        if (this.notes(ws).reports++ < MAX_REPORTS) console.log(conn.isScreen ? "screen" : "phone", JSON.stringify(m.info ?? null).slice(0, 900));
+        if (this.notes(ws).reports++ < MAX_REPORTS) {
+          const line = `${conn.isScreen ? "screen" : "phone"} ${JSON.stringify(m.info ?? null).slice(0, 900)}`;
+          console.log(line);
+          if (this.diagnostics.push(`${new Date().toISOString().slice(11, 19)} ${line}`) > MAX_KEPT) this.diagnostics.splice(0, 200);
+        }
         return;
     }
     if (conn.role === "screen") return;

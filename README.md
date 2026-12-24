@@ -53,7 +53,7 @@ Abra `http://localhost:8787/tv`. O celular só libera o microfone em `https` ou 
 
 ## Para contribuir
 
-Veja [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md) (estrutura e convenções) e [docs/LEARNINGS.md](docs/LEARNINGS.md) (o que aprendemos sobre atraso, microfonia, sincronia e TVs antigas). As receitas para agentes ficam em `.claude/skills/`.
+Veja [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md) (estrutura e convenções), [docs/ROADMAP.md](docs/ROADMAP.md) (próximos passos) e [docs/LEARNINGS.md](docs/LEARNINGS.md) (o que aprendemos sobre atraso, microfonia, sincronia e TVs antigas). As receitas para agentes ficam em `.claude/skills/`.
 
 ## Configuração
 
@@ -91,17 +91,6 @@ O tema é um palco de veludo. Tudo parte dos tokens no começo de [web/src/style
 - **Emblemas:** `BADGES` em `web/src/lib/ui/badges.ts` tem os 12 desenhos e a cor de cada um. Essa cor identifica a pessoa na voz, na luz da plateia e nas reações.
 - **Cartaz:** `web/src/phone/poster.ts` desenha a imagem no próprio aparelho; nada é enviado ao servidor.
 - **Cortina:** `data-phase` no `body` decide se ela emoldura, fecha ou abre. `bun tests/motion.ts` mede a fluidez.
-
-## Vídeo de apresentação
-O resultado é `video/oktavo.mp4`. Para refazer, com `P` sendo uma pasta temporária (precisa de ffmpeg, numpy e scipy):
-```
-python3 video/trilha.py $P/bruta.wav && ffmpeg -y -i $P/bruta.wav -af loudnorm=I=-15:TP=-1.2:LRA=11 -ar 48000 $P/trilha.wav
-bun video/gravar.ts $P
-bun video/montar.ts $P video/oktavo.mp4
-```
-`gravar.ts` grava a versão anterior, da branch `main`. Ele faz uma festa de verdade no Chrome com quatro câmeras; só o clipe, os nomes das músicas e as vozes são simulados. Letra, melodia e desenho do clipe são originais (`musica.json`, `clipe.js`). `montar.html` guarda o roteiro: tempos, posições e frases. `--provas 5,20` gera quadros soltos.
-
-`VARIANTE=blackbird` em `gravar.ts` troca a música da festa por "Blackbird", com clipe sem letra; `TRILHA=arquivo.wav` em `montar.ts` escolhe o áudio, e `trilha.py saida.wav --so-efeitos` gera só aplausos e cortina. O resultado, `video/oktavo-blackbird.mp4`, usa uma gravação comercial: é para uso particular, a menos que haja licença.
 
 ## Publicação
 
