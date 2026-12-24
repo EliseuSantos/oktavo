@@ -195,10 +195,12 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
       playsOnPhone = playsHere;
       const ctx = new AudioContext({ latencyHint: 0 }); // born inside the touch, as the iPhone requires
       void ctx.resume();
-      // With the music coming out of this device, echo cancellation keeps it out of the microphone. Otherwise every
-      // kind of processing is off: on the iPhone that skips the phone-call path, and the screen levels the voice anyway.
+      // The phone's own voice processing favours the mouth next to it over the room: measured on a TV, the raw
+      // microphone picked up the singer only 2 to 8 times louder than their own voice coming back from the speaker,
+      // which left no room to amplify without a howl. With the music playing on this device, noise suppression stays
+      // off so that it does not fight the echo canceller over the music.
       const constraints: MediaTrackConstraints & { latency: ConstrainDouble } =
-        { echoCancellation: playsHere, noiseSuppression: false, autoGainControl: playsHere, channelCount: 1, latency: { ideal: 0 } };
+        { echoCancellation: true, noiseSuppression: !playsHere, autoGainControl: true, channelCount: 1, latency: { ideal: 0 } };
       let opened: MediaStream;
       try { opened = await navigator.mediaDevices.getUserMedia({ audio: constraints }); }
       catch (error) { void ctx.close(); setAudioSession("playback"); throw error; }

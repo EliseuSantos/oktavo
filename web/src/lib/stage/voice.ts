@@ -8,6 +8,7 @@ export type Voice = ReturnType<typeof openVoice>;
 type Counters = { delay: number; emitted: number; received: number; lost: number };
 
 const RAW_TIMEOUT = 400;
+const STAY_AWAKE = new Uint8Array(1);
 /** Asks the phone for 10 ms packets instead of 20: in the same room every millisecond counts. */
 const shortPackets = (sdp: string) => sdp.replace(/a=(max)?ptime:\d+\r\n/g, "").replace(/(m=audio [\s\S]*?)(?=\r\nm=|\r\n$)/, "$1\r\na=ptime:10");
 /** Sample count, then p50, p95, p99 and max. */
@@ -131,6 +132,12 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
     peer.onicecandidate = ({ candidate }) => { if (candidate) signal({ n: data.n, candidate: candidate.toJSON() }); };
     peer.ondatachannel = ({ channel }) => {
       channel.binaryType = "arraybuffer";
+      // A TV's Wi-Fi dozes between beacons when it has nothing to send, and then the voice arrives in bursts 200 ms
+      // apart. One byte every 15 ms keeps the radio awake while someone sings.
+      const awake = setInterval(() => {
+        if (!current() || channel.readyState === "closed") return clearInterval(awake);
+        if (channel.readyState === "open" && Date.now() - rawAt < RAW_TIMEOUT && channel.bufferedAmount < 64) channel.send(STAY_AWAKE);
+      }, 15);
       channel.onmessage = ({ data: packet }: MessageEvent<ArrayBuffer>) => {
         if (!current()) return;
         const now = Date.now();
