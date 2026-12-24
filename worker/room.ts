@@ -2,7 +2,7 @@
 // Voice never passes through here; this object only introduces the phone and the screens to each other.
 import { DurableObject } from "cloudflare:workers";
 import {
-  type ClientMessage, type Clock, EXTRA_SCREEN, MAX_SCREENS, REACTIONS, type RoomState, type ServerMessage, SHARED_SCREEN, type Volumes,
+  type ClientMessage, type Clock, EXTRA_SCREEN, MAX_SCREENS, REACTIONS, type RoomState, ROUTES, type ServerMessage, SHARED_SCREEN, type Volumes,
 } from "../shared/protocol";
 import type { Env } from "./index";
 import { iceServers } from "./ice";
@@ -17,11 +17,12 @@ type Conn = {
   screen?: string; // the display this connection is, or the one the person is looking at
   isScreen?: boolean;
   mic?: boolean;
+  net?: string; // network this connection came from
   stuckKey?: number; // song whose video never moved on this screen
 };
 /** Cheap to lose: rate limits and short-lived marks. */
 type Scratch = { credits: number; creditedAt: number; adding: boolean; searchedAt: number; reactedAt: number; reports: number; stalledSince: number };
-type Saved = { tvToken: string; party: Snapshot; volumes: Volumes; clock: Clock | null; lastUse: number; departures: [string, number][]; hostCheckAt: number };
+type Saved = { tvToken: string; party: Snapshot; volumes: Volumes; clock: Clock | null; lastUse: number; departures: [string, number][]; hostCheckAt: number; network?: string; discoverable?: boolean };
 
 const HOUR = 3_600_000;
 const EMPTY_ROOM_TTL = HOUR / 2;
@@ -29,6 +30,7 @@ const ROOM_TTL = 6 * HOUR;
 const HOST_PATIENCE = 60_000;
 const STALL_PATIENCE = 25_000; // longer than an ad that cannot be skipped
 const MAX_REPORTS = 40;
+const ANNOUNCE_EVERY = 45_000; // well inside the time a stage stays listed
 const BURST = 200, PER_SECOND = 40;
 const DEFAULT_VOLUMES: Volumes = { voice: 60, music: 60 };
 const clamp = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
@@ -42,6 +44,12 @@ export class Room extends DurableObject<Env> {
   /** People whose last connection closed, and when they count as gone. A reload comes back sooner. */
   private departures = new Map<string, number>();
   private hostCheckAt = 0;
+  /** The network of the TV that opened the stage, where phones may find it. */
+  private network = "";
+  private discoverable = true;
+  private announcedAt = 0;
+  private announced = "";
+  private listed = false;
   private readonly conns = new Map<WebSocket, Conn>();
   private readonly scratch = new WeakMap<WebSocket, Scratch>();
   private flushing = false;
@@ -67,6 +75,8 @@ export class Room extends DurableObject<Env> {
     this.lastUse = saved.lastUse;
     this.departures = new Map(saved.departures);
     this.hostCheckAt = saved.hostCheckAt;
+    this.network = saved.network ?? "";
+    this.discoverable = saved.discoverable ?? true;
     this.party = Party.restore(code, saved.party, () => this.changed());
     // After a restart no socket survives: whoever does not return soon counts as gone.
     for (const p of this.party.people.values()) if (p.present && !this.connected(p.id) && !this.departures.has(p.id)) this.departures.set(p.id, Date.now() + this.grace);
@@ -98,10 +108,10 @@ export class Room extends DurableObject<Env> {
     return this.party?.people.get(id)?.photo ? ((await this.ctx.storage.get<ArrayBuffer>(`photo:${id}`)) ?? null) : null;
   }
 
-  override async fetch(_request: Request) {
+  override async fetch(request: Request) {
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    const conn: Conn = { cid: crypto.randomUUID().slice(0, 12) };
+    const conn: Conn = { cid: crypto.randomUUID().slice(0, 12), net: request.headers.get("x-network") ?? "" };
     server.serializeAttachment(conn);
     this.conns.set(server, conn);
     if (!this.party) {
@@ -170,7 +180,10 @@ export class Room extends DurableObject<Env> {
   // ---------- messages ----------
 
   private async handle(ws: WebSocket, conn: Conn, party: Party, m: ClientMessage) {
-    if (m.t === "ping") return send(ws, { t: "pong", t0: m.t0, now: Date.now() });
+    if (m.t === "ping") {
+      if (conn.isScreen) this.announce(); // an idle stage stays listed while its screen is on
+      return send(ws, { t: "pong", t0: m.t0, now: Date.now() });
+    }
     if (!conn.role) return this.admit(ws, conn, party, m);
     switch (m.t) {
       case "ended": return this.isLeader(ws) ? party.finish(Number(m.key)) : undefined;
@@ -192,6 +205,11 @@ export class Room extends DurableObject<Env> {
       case "skip": return party.skip(who);
       case "remove": return party.remove(who, Number(m.key));
       case "endParty": return party.endParty(who);
+      case "discoverable":
+        if (who !== "tv" && who !== party.host) throw new PartyError("Só quem comanda a festa pode fazer isso.");
+        this.discoverable = Boolean(m.on);
+        this.announcedAt = 0;
+        return this.changed();
       case "passHost": return party.passHost(who, String(m.id));
       case "kick": party.kick(who, String(m.id)); return this.dismiss(String(m.id));
       case "volume": return this.setVolumes(party, who, m);
@@ -217,6 +235,7 @@ export class Room extends DurableObject<Env> {
     if (m.t === "tv") {
       if (m.token !== this.tvToken) return send(ws, { t: "noRoom" });
       this.update(ws, conn, { role: "tv", screen: "tv", isScreen: true });
+      if (conn.net && conn.net !== this.network) { this.network = conn.net; this.announcedAt = 0; }
     } else if (m.t === "screen") {
       if (!EXTRA_SCREEN.test(String(m.screen))) return;
       this.requireScreenSlot();
@@ -300,6 +319,7 @@ export class Room extends DurableObject<Env> {
       send(ws, {
         t: "hearing", mine: from.screen === to.screen, level: m.level, playing: Boolean(m.playing),
         delay: Number(m.delay) || 0, loss: Number(m.loss) || 0, cuts: Number(m.cuts) || 0,
+        route: ROUTES.find((r) => r === m.route) ?? null,
       });
     }
   }
@@ -360,6 +380,7 @@ export class Room extends DurableObject<Env> {
       if (!this.party) return;
       this.lastUse = Date.now();
       this.broadcast(this.party);
+      this.announce();
       this.save();
       this.schedule();
     });
@@ -375,7 +396,7 @@ export class Room extends DurableObject<Env> {
     }
     const { myVote: _vote, me: _me, ...view } = party.view();
     const shared = JSON.stringify({
-      t: "state", ...view, canSearch: Boolean(this.env.YOUTUBE_API_KEY), volumes: this.volumes,
+      t: "state", ...view, canSearch: Boolean(this.env.YOUTUBE_API_KEY), volumes: this.volumes, discoverable: this.discoverable,
       mics: mics.map((c) => c.cid), voices: mics.map((c) => ({ cid: c.cid, badge: party.people.get(c.id!)?.badge ?? 0 })),
       clock: this.clock && this.clock.key === party.current?.key ? this.clock : null,
     }).slice(0, -1);
@@ -390,11 +411,30 @@ export class Room extends DurableObject<Env> {
     }
   }
 
+  /** Keeps the stage listed for phones on the TV's network, or takes it off the list. */
+  private announce() {
+    const party = this.party, now = Date.now();
+    if (!party || !this.network) return;
+    const open = this.discoverable && !party.ended && this.screens().length > 0;
+    if (!open && !this.listed) return;
+    let people = 0;
+    for (const p of party.people.values()) if (p.present) people++;
+    const host = (party.host && party.people.get(party.host)?.name) || null;
+    // What guests see changed (rare: someone came or went) or the listing is about to expire.
+    const shown = open ? `${host} ${people}` : "";
+    if (shown === this.announced && now - this.announcedAt < ANNOUNCE_EVERY) return;
+    this.announced = shown;
+    this.announcedAt = now;
+    this.listed = open;
+    const nearby = this.env.NEARBY.get(this.env.NEARBY.idFromName(this.network));
+    this.ctx.waitUntil((open ? nearby.announce(party.code, { host, people }) : nearby.withdraw(party.code)).catch((e: unknown) => console.warn("nearby:", e)));
+  }
+
   private save() {
     if (!this.party) return;
     const saved: Saved = {
       tvToken: this.tvToken, party: this.party.snapshot(), volumes: this.volumes, clock: this.clock,
-      lastUse: this.lastUse, departures: [...this.departures], hostCheckAt: this.hostCheckAt,
+      lastUse: this.lastUse, departures: [...this.departures], hostCheckAt: this.hostCheckAt, network: this.network, discoverable: this.discoverable,
     };
     // Unconfirmed: screens must not wait for the disk. A crash loses at most the last change.
     void this.ctx.storage.put("room", saved, { allowUnconfirmed: true });

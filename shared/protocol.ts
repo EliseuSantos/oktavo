@@ -37,6 +37,8 @@ export type PartyView = {
 };
 export type RoomState = PartyView & {
   t: "state"; canSearch: boolean; volumes: Volumes;
+  /** Whether phones on the same network can find this stage without the code. */
+  discoverable: boolean;
   leader: boolean; mics: string[]; voices: { cid: string; badge: number }[]; singerHere: boolean;
   clock: Clock | null; listeners?: { cid: string; mine: boolean }[];
 };
@@ -50,7 +52,12 @@ export type SignalData = {
   n: number; fromMic?: boolean; near?: boolean; captureMs?: number;
   offer?: SessionDescription; answer?: SessionDescription; candidate?: IceCandidate;
 };
-export type Hearing = { mine: boolean; level: number; playing: boolean; delay: number; loss: number; cuts: number };
+/** How the voice reaches a screen: inside the home network, straight across the internet, or through a relay. */
+export const ROUTES = ["home", "direct", "relay"] as const;
+export type Route = (typeof ROUTES)[number];
+export type Hearing = { mine: boolean; level: number; playing: boolean; delay: number; loss: number; cuts: number; route: Route | null };
+/** A stage a phone on the same network may join. */
+export type NearbyStage = { code: string; host: string | null; people: number };
 
 export type ClientMessage =
   | { t: "ping"; t0: number }
@@ -63,7 +70,7 @@ export type ClientMessage =
   | ({ t: "hearing"; from: string } & Omit<Hearing, "mine">)
   | { t: "report"; info: unknown }
   | { t: "start" | "skip" | "endParty" | "leave" | "dare" }
-  | { t: "pause" | "mic" | "light"; on: boolean }
+  | { t: "pause" | "mic" | "light" | "discoverable"; on: boolean }
   | { t: "passHost" | "kick"; id: string }
   | { t: "volume"; voice?: number; music?: number }
   | { t: "watch"; screen: string | null }

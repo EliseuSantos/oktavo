@@ -45,6 +45,16 @@ Abra `http://localhost:8787/tv`. O celular só libera o microfone em `https` ou 
 - TV: textos seguem a largura e a altura da tela; os botões somem após 4 s sem uso.
 - Animações respeitam a opção "reduzir movimento" do aparelho.
 
+## Palcos por perto e caminho da voz
+
+- A página inicial mostra os **palcos abertos neste Wi-Fi**: quem está na mesma rede da TV entra sem digitar o código. Quem comanda a festa pode esconder o palco (aba Fila).
+- Dois aparelhos contam como "mesma rede" quando saem para a internet pelo mesmo endereço. Se o celular usa IPv6 e a TV IPv4, o palco pode não aparecer; o código e o QR sempre funcionam.
+- No celular de quem canta, o texto do microfone diz por onde a voz vai (direto pelo Wi-Fi, direto pela internet ou pelo servidor) e o atraso que a TV mediu.
+
+## Para contribuir
+
+Veja [CONTRIBUTING.md](CONTRIBUTING.md), [CLAUDE.md](CLAUDE.md) (estrutura e convenções) e [docs/LEARNINGS.md](docs/LEARNINGS.md) (o que aprendemos sobre atraso, microfonia, sincronia e TVs antigas). As receitas para agentes ficam em `.claude/skills/`.
+
 ## Configuração
 
 Tudo é opcional e vai como segredo do Worker (`wrangler secret put NOME`):
@@ -56,7 +66,7 @@ Tudo é opcional e vai como segredo do Worker (`wrangler secret put NOME`):
 
 - `bun run check`: tipos, regras, salas num Worker de verdade e tratamento da voz.
 - `bun run build` antes dos testes abaixo, que usam o Chrome instalado, com microfone e player simulados. As fotos vão para a pasta de `SHOTS`.
-- `bun run e2e`: festa completa; aceita um cenário (`party`, `host`, `duet`, `homes`, `photo`, `score`, `restart`, `reload`, `stuck`). `BLOCK_SOUND=1 bun tests/e2e.ts blockedSound` imita a TV que bloqueia som.
+- `bun run e2e`: festa completa; aceita um cenário (`party`, `host`, `duet`, `homes`, `photo`, `score`, `prizes`, `nearby`, `quick`, `restart`, `reload`, `stuck`). `BLOCK_SOUND=1 bun tests/e2e.ts blockedSound` imita a TV que bloqueia som.
 - `bun tests/sound.ts`: atraso da voz direta, pelo TURN e com perda.
 - `bun tests/sync.ts`: todos no mesmo ponto do vídeo, com aparelhos lentos, hora errada, anúncio e pausa.
 - `bun tests/screens.ts`: acessibilidade e tamanhos de tela. `bun tests/motion.ts`: fluidez.

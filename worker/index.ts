@@ -1,12 +1,14 @@
 // Entry point: pages, room creation, photos and the door to each room.
 import { ROOM_CODE } from "../shared/protocol";
+import { Nearby, networkKey } from "./nearby";
 import { Room } from "./room";
 
-export { Room };
+export { Nearby, Room };
 
 export interface Env {
   ASSETS: Fetcher;
   ROOMS: DurableObjectNamespace<Room>;
+  NEARBY: DurableObjectNamespace<Nearby>;
   /** Few actions per minute and address: opening rooms, sending photos, reporting errors. */
   SLOW_LIMIT: RateLimit;
   /** Generous, because a whole party shares one Wi-Fi address. */
@@ -51,7 +53,16 @@ export default {
       if (request.headers.get("upgrade") !== "websocket") return new Response("Expected a WebSocket", { status: 426 });
       if (request.headers.get("origin") !== url.origin) return new Response("Forbidden", { status: 403 });
       if (!(await env.SOCKET_LIMIT.limit({ key: addressOf(request) })).success) return new Response("Too many connections", { status: 429 });
-      return room(socket[1]!.toUpperCase()).fetch(request);
+      // The room learns which network its TV is on, and nothing the browser sends can fake it.
+      const headers = new Headers(request.headers);
+      headers.set("x-network", await networkKey(addressOf(request)));
+      return room(socket[1]!.toUpperCase()).fetch(new Request(request, { headers }));
+    }
+
+    if (pathname === "/api/nearby" && request.method === "GET") {
+      if (!(await env.SOCKET_LIMIT.limit({ key: `nearby ${addressOf(request)}` })).success) return Response.json({ stages: [] }, { status: 429 });
+      const stages = await env.NEARBY.get(env.NEARBY.idFromName(await networkKey(addressOf(request)))).list();
+      return Response.json({ stages }, { headers: { "Cache-Control": "no-store" } });
     }
 
     if (pathname === "/api/rooms" && request.method === "POST") {

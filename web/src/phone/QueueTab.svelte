@@ -66,6 +66,7 @@
   <section class="discreet">
     <button id="editProfile" onclick={editProfile}>Trocar nome ou emblema</button>
     <button id="leave" onclick={leave}>Sair da festa</button>
+    {#if party.isHost}<button id="discoverable" onclick={() => party.send({ t: "discoverable", on: !room.discoverable })}>{room.discoverable ? "Esconder o palco da busca" : "Mostrar o palco na busca"}</button>{/if}
     {#if party.isHost && !(room.ended && !party.song)}<button id="end" onclick={endParty}>Encerrar a festa</button>{/if}
   </section>
 </div>

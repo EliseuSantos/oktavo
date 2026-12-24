@@ -24,6 +24,11 @@ Atualizado em 24/12/2026. A ordem é a de prioridade: primeiro o que impede uma 
 - **Sortear a dupla:** ao chamar para dueto, a sala pode escolher o par.
 - **Lista da festa:** o resumo envia a lista do que foi cantado, com os links.
 
+## Rede local e palcos por perto
+
+- **Caminho da voz à vista:** o celular de quem canta mostra por onde a voz vai (direto pelo Wi-Fi, direto pela internet ou pelo servidor) e o atraso medido pela TV.
+- **Palcos abertos neste Wi-Fi:** a página inicial lista os palcos abertos na mesma rede. O anfitrião pode esconder o seu.
+
 ## 1. Provar nos aparelhos de verdade
 
 Tudo o que mede atraso e som foi feito com som simulado, neste Mac.

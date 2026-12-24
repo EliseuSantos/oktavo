@@ -241,6 +241,34 @@ const scenarios: Record<string, () => Promise<void>> = {
       t.ok((await fetch(t.base + url)).status === 404, "removing the photo returns to the badge and deletes the file");
     });
   },
+  async nearby() {
+    const t = await environment("nearby", 4416, SHOTS);
+    await t.run(async () => {
+      const { code } = await t.tv({ width: 1280, height: 720 });
+      const ana = await t.person("Ana", code);
+      const bia = await t.person("Bia", code); // only to reuse a phone-sized page
+      await bia.goto(new URL("/", bia.url()).href);
+      await t.text(bia, "#nearby", "Palco de Ana");
+      await t.text(bia, "#nearby", code);
+      await Bun.sleep(1500);
+      await t.shot(bia, "01-home-nearby");
+      await bia.locator("#nearby a").click();
+      await bia.locator("#inside, #door").first().waitFor();
+      t.ok(bia.url().includes(`/s/${code}?t=tv`), "a phone on the same network finds the stage on the home page and walks in, in front of the TV");
+      await t.tab(ana, "Queue");
+      await ana.click("#discoverable");
+      await t.text(ana, "#discoverable", "Mostrar o palco na busca");
+      await bia.goto(new URL("/", bia.url()).href);
+      await t.text(bia, "#nearby", "Nenhum palco aberto por aqui");
+      t.ok(true, "the host hides the stage from the search");
+      await t.request(ana, BUNNY);
+      await t.tab(ana, "Stage");
+      await ana.click("#start");
+      await t.text(ana, "#micStatus", /direto pelo Wi-Fi, em \d+ ms/);
+      t.ok(true, "the singer's phone says the voice goes straight over the Wi-Fi, and how late it arrives");
+      await t.shot(ana, "02-phone-route");
+    });
+  },
   async quick() {
     const t = await environment("quick", 4414, SHOTS);
     await t.run(async () => {

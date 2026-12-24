@@ -137,6 +137,27 @@ test("photos: only for people in the party, only pictures, and gone when removed
   expect((await fetch(url)).status).toBe(404);
 }, 20_000);
 
+test("nearby: a stage shows up for its network, follows the party and hides when the host says so", async () => {
+  const stages = async () => ((await (await fetch(`${server.base}/api/nearby`)).json()) as { stages: { code: string; host: string | null; people: number }[] }).stages;
+  const listed = async (code: string, want: (s?: { host: string | null; people: number }) => boolean) => {
+    for (let i = 0; i < 100; i++) { if (want((await stages()).find((s) => s.code === code))) return true; await Bun.sleep(30); }
+    return false;
+  };
+  const { code, token } = await newRoom();
+  expect((await stages()).some((s) => s.code === code)).toBe(false); // no screen on yet
+  const tv = await connect(code, { t: "tv", token });
+  expect(await listed(code, (s) => s?.people === 0 && s.host === null)).toBe(true);
+  const ana = await join(code, "n", "Ana");
+  ana.send({ t: "discoverable", on: false });
+  expect(await listed(code, (s) => !s)).toBe(true);
+  const bia = await join(code, "m", "Bia");
+  bia.send({ t: "discoverable", on: true });
+  expect((await bia.find((m) => m.t === "error")).message).toContain("comanda");
+  ana.send({ t: "discoverable", on: true });
+  expect(await listed(code, (s) => s?.host === "Ana" && s.people === 2)).toBe(true);
+  for (const c of [tv, ana, bia]) c.ws.close();
+});
+
 test("unknown rooms, foreign pages and floods are turned away", async () => {
   const lost = await connect("ZZZZZ", { t: "screen", screen: "c-abcd" });
   await lost.find((m) => m.t === "noRoom");

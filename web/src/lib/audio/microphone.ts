@@ -154,8 +154,11 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     if (!feedback.playing) return "A TV recebe sua voz, mas está com o som travado. Toque na tela dela.";
     if (now - feedback.heardAt > 3000) return "Ligado à TV. Fale perto do celular.";
     if (now - cutAt < 6000) return "A TV está te ouvindo. Cortamos um apito: afaste o celular da TV.";
-    if (feedback.loss > 5 || feedback.delay > 300) return "A TV está te ouvindo, mas a internet está oscilando.";
-    return feedback.delay && feedback.delay < 120 ? "A TV está te ouvindo. Ligação ótima." : "A TV está te ouvindo. Ligação boa.";
+    // Says where the voice travels and how late it arrives, so a slow TV can be told from a slow network.
+    const way = feedback.route === "home" ? "direto pelo Wi-Fi" : feedback.route === "relay" ? "pelo servidor" : feedback.route === "direct" ? "direto, pela internet" : "";
+    const detail = way && feedback.delay ? ` Vai ${way}, em ${Math.round(feedback.delay / 10) * 10} ms.` : "";
+    if (feedback.loss > 5 || feedback.delay > 300) return `A TV está te ouvindo, mas a rede está oscilando.${detail}`;
+    return `A TV está te ouvindo. Ligação ${feedback.delay && feedback.delay < 120 ? "ótima" : "boa"}.${detail}`;
   }
   const unreachedMine = () => listeners.some((l) => l.mine && peers.get(l.cid)?.pc.connectionState !== "connected");
 

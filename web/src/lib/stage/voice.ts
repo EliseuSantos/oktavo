@@ -1,5 +1,5 @@
 // One voice arriving at this screen: WebRTC in, treatment, speakers out.
-import type { IceServer, SignalData } from "../../../../shared/protocol";
+import type { IceServer, SignalData, Route } from "../../../../shared/protocol";
 import { createFeedbackDetector } from "../audio/feedback-detector";
 import type { QueueReport, VoiceReport } from "../audio/playback.worklet";
 import { isTv } from "../platform";
@@ -69,6 +69,7 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
   let pc: RTCPeerConnection | null = null, source: MediaStreamAudioSourceNode | null = null;
   let queued: RTCIceCandidateInit[] = [], ready = false, session = 0;
   let captureMs = 40, delay = 0, loss = 0, before: Counters | null = null, path = "", measures = 0;
+  let route: Route | null = null;
   // Raw voice from the same room skips the browser's call buffer, which on a TV holds over 200 ms.
   let raw: AudioWorkletNode | null = null, rawAt = 0, queue: QueueReport | null = null, queueBefore: QueueReport | null = null;
   const gaps: number[] = [], stalls: number[] = [];
@@ -155,6 +156,7 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
     connected,
     arriving: connected,
     delay: () => delay,
+    route: () => route,
     loss: () => loss,
     playing: () => ctx.state === "running",
     level: treatment.level, gain: treatment.gain, cuts: treatment.cuts, setVolume: treatment.setVolume,
@@ -179,7 +181,11 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
           network = (s.currentRoundTripTime / 2) * 1000;
           // host and prflx mean the voice does not even leave the home network.
           const pair = [stats.get(s.localCandidateId)?.candidateType, stats.get(s.remoteCandidateId)?.candidateType].join("/");
-          if (pair !== path) { path = pair; report({ what: "voice", path, oneWay: Math.round(network) }); }
+          if (pair !== path) {
+            path = pair;
+            route = pair.includes("relay") ? "relay" : pair.includes("srflx") ? "direct" : "home";
+            report({ what: "voice", path, oneWay: Math.round(network) });
+          }
         }
         if (s.type === "inbound-rtp") Object.assign(now, { delay: s.jitterBufferDelay ?? 0, emitted: s.jitterBufferEmittedCount ?? 0, received: s.packetsReceived ?? 0, lost: s.packetsLost ?? 0 });
       });

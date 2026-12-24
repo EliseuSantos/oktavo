@@ -243,7 +243,7 @@ export async function createStage(host: HTMLElement, { send, now, synced, onBloc
 
   const timers = [
     setInterval(() => {
-      for (const [from, v] of voices) send({ t: "hearing", from, level: v.level(), playing: v.playing(), delay: Math.round(v.delay()), loss: Math.round(v.loss() * 100), cuts: v.cuts() });
+      for (const [from, v] of voices) send({ t: "hearing", from, level: v.level(), playing: v.playing(), delay: Math.round(v.delay()), loss: Math.round(v.loss() * 100), cuts: v.cuts(), route: v.route() });
     }, 300),
     setInterval(align, 100),
     setInterval(() => { for (const v of voices.values()) v.measure().catch(() => {}); shareClock(); }, 1000),
