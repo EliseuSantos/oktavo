@@ -1,5 +1,12 @@
 const BLOCKS = 100; // one second of voice
 const CALM = 4, MAX_CALM = 32;
+/**
+ * How many 0.4 s windows the queue looks back before giving delay away. Some screens (an LG TV on Wi-Fi) get the
+ * network in bursts: nothing for 200 ms, then everything at once, once or twice a second. A window with no pause in
+ * it looks like excess; cutting it makes the next pause a hole in the voice.
+ */
+const MEMORY = 12;
+const LONG_STALL = 0.6; // seconds piled up that can only be a frozen page, not a network pause
 const RESTART = 50; // a jump this big in the numbering is a new recording, not a loss
 
 /**
@@ -30,9 +37,12 @@ export class JitterQueue {
   private step = 1;
   private fade = 0;
   private last = 0;
+  private readonly lows = new Float64Array(MEMORY).fill(Infinity); // emptiest moment of each recent window
+  private window = 0;
+  private waited = 0; // samples since voice showed up again
 
-  /** `burst`: how many samples the device pulls at once. TVs ask for large blocks. */
-  constructor(private readonly rate: number, private readonly burst = 0) {
+  /** `burst`: how many samples the device pulls at once. TVs ask for large blocks. `memory`: windows looked back, at most MEMORY. */
+  constructor(private readonly rate: number, private readonly burst = 0, private readonly memory = MEMORY) {
     this.guard = 0.006 * rate;
   }
 
@@ -57,12 +67,16 @@ export class JitterQueue {
     this.received++;
     if (sequence > this.newest) this.newest = sequence;
     this.current = -1; // what was missing may have just arrived
-    if (this.filled > this.rate * 0.25) this.read = (this.newest + 1) * size - this.guard * 2 - this.burst; // back from a long stall
+    if (this.filled > this.rate * LONG_STALL) this.read = (this.newest + 1) * size - this.guard * 2 - this.burst; // back from a long stall
   }
 
   pull(out: Float32Array) {
     const { ring, rate, block } = this, total = ring.length, end = (this.newest + 1) * block;
-    if (!this.playing && this.filled >= out.length + this.guard + this.burst) { this.playing = true; this.lowest = Infinity; this.elapsed = 0; }
+    // After a dry spell everything may land at once: the guard is then counted in time waited, or the queue would
+    // restart with exactly one pause's worth and run dry at the end of the next.
+    if (!this.playing && this.filled > 0 && (this.waited += out.length) >= this.guard && this.filled >= out.length + this.guard + this.burst) {
+      this.playing = true; this.lowest = Infinity; this.elapsed = 0; this.waited = 0; this.step = 1;
+    }
     for (let i = 0; i < out.length; i++) {
       if (this.playing && end - this.read < 2) {
         this.playing = false;
@@ -70,6 +84,7 @@ export class JitterQueue {
         this.patience = this.calm < this.patience * rate * 2 ? Math.min(MAX_CALM, this.patience * 2) : CALM; // it tried too soon: insist less
         this.calm = this.shrunk = 0;
         this.guard = Math.min(0.055 * rate, this.guard + 0.006 * rate);
+        this.lows.fill(0); // it just ran dry: no delay is given away until every window has been seen again
       }
       if (this.playing) {
         const k = Math.floor(this.read), n = Math.floor(k / block);
@@ -106,9 +121,13 @@ export class JitterQueue {
 
   /** Every 0.4 s, compares the emptiest moment with the guard and drifts towards it. */
   private adjust() {
-    const { rate } = this, excess = this.lowest - this.guard;
-    if (excess > 0.02 * rate) { this.read += excess; this.fade = 0; } // too much piled up: skip, with a soft entry
-    this.step = excess > 0.002 * rate ? 1.005 : excess < -0.002 * rate ? 0.997 : 1; // small drift: nobody notices
+    const { rate, lows } = this;
+    lows[this.window++ % this.memory] = this.lowest;
+    let floor = Infinity;
+    for (let i = 0; i < this.memory; i++) if (lows[i]! < floor) floor = lows[i]!;
+    const excess = floor - this.guard, short = this.lowest - this.guard;
+    if (excess > 0.02 * rate) { this.read += excess; this.fade = 0; for (let i = 0; i < MEMORY; i++) lows[i]! -= excess; } // too much piled up: skip, with a soft entry
+    this.step = short < -0.002 * rate ? 0.997 : excess > 0.002 * rate ? 1.005 : 1; // small drift: nobody notices
     this.calm += this.elapsed;
     // Calm network: win the delay back, a little every second.
     if (this.calm > this.patience * rate && this.shrunk + rate < this.calm) { this.guard = Math.max(0.004 * rate, this.guard - 0.002 * rate); this.shrunk = this.calm; }

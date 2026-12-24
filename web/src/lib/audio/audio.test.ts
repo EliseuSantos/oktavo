@@ -84,6 +84,29 @@ test("queue: a faster phone clock and a 300 ms stall do not pile up delay", () =
   const r = playQueue((i) => (i > 300 && i < 330 ? (330 - i) * 10 : 2), noLoss, 0.9998);
   expect(r.mean).toBeLessThan(30);
 });
+test("a screen that receives in bursts stops cutting the voice after a few pauses", () => {
+  // Measured on an LG TV: every half second the browser gets nothing for about 215 ms, then all of it at once.
+  const f = new JitterQueue(RATE), samples = new Int16Array(480).fill(8000), block = new Float32Array(128);
+  const arrival = (n: number) => { const t = n * 10, phase = t % 500; return phase < 215 ? t - phase + 215 : t; };
+  let next = 0, missesAfterSettling = 0;
+  for (let k = 0; k * 128 < RATE * 20; k++) {
+    const now = (k * 128) / 48;
+    while (arrival(next) <= now) f.push(next++, samples, RATE);
+    if (now > 6000 && !missesAfterSettling) missesAfterSettling = -f.misses;
+    f.pull(block);
+  }
+  expect(f.misses + missesAfterSettling).toBe(0);
+  expect(f.guard / RATE).toBeLessThan(0.056); // the wait comes from what is kept in the queue, not from the guard
+});
+
+test("one stray pause is forgotten: the queue gives the delay back", () => {
+  const f = new JitterQueue(RATE), samples = new Int16Array(480).fill(8000), block = new Float32Array(128);
+  const arrival = (n: number) => (n >= 300 && n < 320 ? 3200 : n * 10); // a single 200 ms pause at 3 s
+  let next = 0;
+  for (let k = 0; k * 128 < RATE * 12; k++) { const now = (k * 128) / 48; while (arrival(next) <= now) f.push(next++, samples, RATE); f.pull(block); }
+  expect(f.filled / RATE).toBeLessThan(0.06);
+});
+
 test("queue: a TV pulling 43 ms at once does not keep missing", () => {
   const f = new JitterQueue(RATE, 0.0427 * RATE), samples = new Int16Array(480).fill(8000), block = new Float32Array(128);
   let k = 0, midway = 0;

@@ -8,9 +8,26 @@ export type Voice = ReturnType<typeof openVoice>;
 type Counters = { delay: number; emitted: number; received: number; lost: number };
 
 const RAW_TIMEOUT = 400;
-const STAY_AWAKE = new Uint8Array(1);
-/** `?awake=0` on the screen's address turns the trick off, to measure what it is worth on a given TV. */
-const KEEPS_AWAKE = !/[?&]awake=0/.test(location.search);
+/** `?pulse=1`: also reads a steady test stream over TCP and reports its holes, to compare with the voice's. */
+const pulse = { holes: [] as number[], chunks: 0 };
+if (/[?&]pulse=1/.test(location.search)) {
+  void (async () => {
+    for (;;) {
+      try {
+        const reader = (await fetch("/api/pulse")).body!.getReader();
+        for (let last = 0; ; ) {
+          if ((await reader.read()).done) break;
+          const now = performance.now();
+          if (last && now - last > 100 && pulse.holes.length < 40) pulse.holes.push(Math.round(now - last));
+          last = now; pulse.chunks++;
+        }
+      } catch { /* the next round tries again */ }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  })();
+}
+/** `?queue=tight` gives delay away as soon as it can, as the queue did before it learned about bursts: for comparing by ear. */
+const QUEUE_MEMORY = /[?&]queue=tight/.test(location.search) ? 1 : undefined;
 /** Asks the phone for 10 ms packets instead of 20: in the same room every millisecond counts. */
 const shortPackets = (sdp: string) => sdp.replace(/a=(max)?ptime:\d+\r\n/g, "").replace(/(m=audio [\s\S]*?)(?=\r\nm=|\r\n$)/, "$1\r\na=ptime:10");
 /** Sample count, then p50, p95, p99 and max. */
@@ -88,7 +105,8 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
   let route: Route | null = null;
   // Raw voice from the same room skips the browser's call buffer, which on a TV holds over 200 ms.
   let raw: AudioWorkletNode | null = null, rawAt = 0, queue: QueueReport | null = null, queueBefore: QueueReport | null = null;
-  const gaps: number[] = [], stalls: number[] = [];
+  const gaps: number[] = [], stalls: number[] = [], holes: number[] = [];
+  let holeAt = 0;
   let beatAt = 0;
   const heartbeat = isTv ? setInterval(() => {
     const t = performance.now();
@@ -100,7 +118,7 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
   const connected = () => pc?.connectionState === "connected";
 
   function startRaw() {
-    raw = new AudioWorkletNode(ctx, "queue", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { burst: ctx.baseLatency > 0.012 ? ctx.baseLatency : 0 } });
+    raw = new AudioWorkletNode(ctx, "queue", { numberOfInputs: 0, outputChannelCount: [1], processorOptions: { burst: ctx.baseLatency > 0.012 ? ctx.baseLatency : 0, memory: QUEUE_MEMORY } });
     raw.port.onmessage = ({ data }: MessageEvent<QueueReport>) => { queue = data; };
     source?.disconnect();
     raw.connect(treatment.input);
@@ -134,16 +152,11 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
     peer.onicecandidate = ({ candidate }) => { if (candidate) signal({ n: data.n, candidate: candidate.toJSON() }); };
     peer.ondatachannel = ({ channel }) => {
       channel.binaryType = "arraybuffer";
-      // A TV's Wi-Fi dozes between beacons when it has nothing to send, and then the voice arrives in bursts 200 ms
-      // apart. One byte every 15 ms keeps the radio awake while someone sings.
-      const awake = setInterval(() => {
-        if (!current() || channel.readyState === "closed") return clearInterval(awake);
-        if (KEEPS_AWAKE && channel.readyState === "open" && Date.now() - rawAt < RAW_TIMEOUT && channel.bufferedAmount < 64) channel.send(STAY_AWAKE);
-      }, 15);
       channel.onmessage = ({ data: packet }: MessageEvent<ArrayBuffer>) => {
         if (!current()) return;
         const now = Date.now();
         if (rawAt && gaps.length < 3000) gaps.push(now - rawAt);
+        if (rawAt && now - rawAt > 100) { if (holes.length < 40) holes.push(now - holeAt, now - rawAt); holeAt = now; }
         rawAt = now;
         (raw ?? startRaw()).port.postMessage(packet, [packet]);
       };
@@ -229,7 +242,7 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
       if (received > 0 && ++measures % 2 === 0) {
         const g = quantiles(gaps.slice(-200)), st = quantiles(stalls.slice(-100));
         report({
-          what: "live", awake: KEEPS_AWAKE, path, raw: usingRaw(), delay: Math.round(delay), net: Math.round(network), q: Math.round(buffer), guard: Math.round(queue?.guardMs ?? 0), misses: queue?.misses ?? 0,
+          what: "live", tight: QUEUE_MEMORY === 1, holes: holes.splice(0), tcp: pulse.holes.splice(0), tcpChunks: pulse.chunks, path, raw: usingRaw(), delay: Math.round(delay), net: Math.round(network), q: Math.round(buffer), guard: Math.round(queue?.guardMs ?? 0), misses: queue?.misses ?? 0,
           recv: received, lost, gapMax: g[4], stallMax: st[4], cap: captureMs, base: Math.round(ctx.baseLatency * 1000), outLat: Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency ?? -0.001) * 1000), rate: ctx.sampleRate,
           ...treatment.diagnose(),
         });

@@ -23,7 +23,8 @@ export function loadYouTube(): Promise<YouTubeApi> {
     if (window.YT?.Player) return resolve(window.YT);
     window.onYouTubeIframeAPIReady = () => resolve(window.YT!);
     const script = document.createElement("script");
-    script.src = "https://www.youtube.com/iframe_api";
+    // `?player=none` swaps YouTube for a silent clock: tells what the video costs the voice on a given TV.
+    script.src = /[?&]player=none/.test(location.search) ? "/silent-player.js" : "https://www.youtube.com/iframe_api";
     script.onerror = () => { loading = null; script.remove(); reject(new Error("player")); };
     document.head.append(script);
   }));

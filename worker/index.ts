@@ -69,6 +69,18 @@ export default {
       return Response.json(await room(diagnosed[1]!.toUpperCase()).readDiagnostics(Number(url.searchParams.get("from")) || 0), { headers: { "Cache-Control": "no-store" } });
     }
 
+    // A 30 s stream of one small chunk every 10 ms: lets a screen measure how steadily it receives over TCP (?pulse=1).
+    if (pathname === "/api/pulse" && request.method === "GET") {
+      let sent = 0;
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          await scheduler.wait(10);
+          controller.enqueue(new Uint8Array(160));
+          if (++sent >= 3000) controller.close();
+        },
+      });
+      return new Response(stream, { headers: { "content-type": "application/octet-stream", "cache-control": "no-store", "content-encoding": "identity" } });
+    }
     if (pathname === "/api/nearby" && request.method === "GET") {
       if (!(await env.SOCKET_LIMIT.limit({ key: `nearby ${addressOf(request)}` })).success) return Response.json({ stages: [] }, { status: 429 });
       const stages = await env.NEARBY.get(env.NEARBY.idFromName(await networkKey(addressOf(request)))).list();

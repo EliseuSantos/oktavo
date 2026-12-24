@@ -33,3 +33,7 @@ Write down before and after. A change that lowers the median and raises cuts is 
 - Check the "nothing changes" case: far from the speaker, with a calm network, output must be identical to before.
 - Do not pitch-shift the voice.
 - Simulations run on one machine with a fake microphone. Say so in the result, and ask for a real test on the TV.
+
+## Telling a bad network from a bad receiver
+
+Open the screen with `?pulse=1`: it also reads a steady TCP stream from the Worker, and every `live` line carries `tcp` (pauses above 100 ms) next to `holes` (the same for voice packets, as pairs of time since the previous one and length). Pauses in both while pings to the screen stay short mean the screen itself receives in bursts; see "A TV that receives the network in bursts" in `docs/LEARNINGS.md`. `?player=none` swaps YouTube for a silent clock, to rule the video out.

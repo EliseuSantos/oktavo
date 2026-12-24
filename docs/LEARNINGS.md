@@ -50,3 +50,23 @@ Notes for whoever changes this code next. Numbers are from one laptop with a sim
 - People freeze when choosing; themed suggestions and "already sung tonight" help more than a search box.
 - Reactions are cheap to send and make the singer feel heard; counting them gave us applause totals, an encore rule and prizes for free.
 - Show who has voted, never what they voted.
+
+## A TV that receives the network in bursts (LG webOS 22, Chrome 87, Wi-Fi)
+
+Measured from a Mac on the same network, with a headless singer, room after room:
+
+- The page gets nothing for about 215 ms and then everything at once, once or twice a second, often 500 ms apart. Voice packets are not lost, they are late together.
+- It is not the path: 1,499 of 1,500 pings at 100 per second came back, one of them above 100 ms, while the page reported those pauses.
+- It is not our channel: a plain TCP stream from the Worker (`/api/pulse`, read with `?pulse=1`) shows pauses of 170 to 470 ms on the same TV at the same time. From the Mac the same stream never pauses more than 21 ms.
+- It is not the page: the pauses are the same with the video paused, with no YouTube at all (`?player=none`), with nothing drawn, without `getStats`, with the channel ordered or reliable, with 16 kHz packets a third of the size, without the audio track, and with or without bytes sent back to keep the radio awake (removed: it proved nothing).
+- The browser's own audio path (RTP and Opus) is worse there: its buffer settles at 700 to 900 ms. The raw path stays the right one for the same room.
+
+So the page cannot remove the pause; it can only stop turning each one into a hole. Three things in `JitterQueue` did that:
+
+1. It gave delay away after any 0.4 s window with slack. A window with no pause in it looked like excess, and the next pause ran the queue dry. It now looks back twelve windows, and none at all right after running dry.
+2. After a dry spell everything lands at once, and it restarted with exactly one pause's worth. The guard is now counted in time waited.
+3. A quarter of a second piled up was treated as a frozen page and thrown away. A burst after a long pause is that big. The limit is now 0.6 s.
+
+On that TV the voice went from 25 to 35 cuts per half minute to none, and the price is a steady delay of roughly 0.3 s where it used to swing between 0.1 and 0.28 s with pieces missing. A screen that receives steadily is unaffected (61 ms in `tests/sound.ts direct`). Low delay on such a TV needs a network change on the TV's side: a cable is the first thing to try, and it has not been tried yet.
+
+`?queue=tight` on a screen's address brings back the short memory, for comparing by ear.

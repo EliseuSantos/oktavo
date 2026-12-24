@@ -15,7 +15,8 @@ registerProcessor("queue", class extends AudioWorkletProcessor {
 
   constructor(options: AudioWorkletNodeOptions) {
     super();
-    this.queue = new JitterQueue(sampleRate, ((options.processorOptions as { burst?: number })?.burst ?? 0) * sampleRate);
+    const { burst = 0, memory } = (options.processorOptions ?? {}) as { burst?: number; memory?: number };
+    this.queue = new JitterQueue(sampleRate, burst * sampleRate, memory);
     this.port.onmessage = ({ data }: MessageEvent<ArrayBuffer | null>) => {
       if (!data) { this.alive = false; return; }
       const { queue, decoder } = this, { sequence, rate } = decoder.header(data);
