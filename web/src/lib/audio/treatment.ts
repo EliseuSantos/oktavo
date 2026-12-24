@@ -13,8 +13,8 @@ export class VoiceTreatment {
   gain = 1;
   readonly guard: LoopGuard;
   private envelope = 0;
-  private reference = 0.05;
-  private gate = 0;
+  reference = 0.05;
+  gate = 0;
   private open = 0;
   private readonly rise: number;
   private readonly fall: number;

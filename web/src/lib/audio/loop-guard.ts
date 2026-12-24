@@ -19,7 +19,8 @@ export class LoopGuard {
   expected = 0;
   /** Share of the speaker's sound that comes back. */
   returning = 0;
-  private lag = FIRST_LAG;
+  /** Frames of 10 ms the sound takes to come back. */
+  lag = FIRST_LAG;
   private evidence = 0;
   private readonly size: number;
   private input = 0;

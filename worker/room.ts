@@ -29,7 +29,7 @@ const EMPTY_ROOM_TTL = HOUR / 2;
 const ROOM_TTL = 6 * HOUR;
 const HOST_PATIENCE = 60_000;
 const STALL_PATIENCE = 25_000; // longer than an ad that cannot be skipped
-const MAX_REPORTS = 40;
+const MAX_REPORTS = 900; // half an hour of singing, one every 2 s
 const ANNOUNCE_EVERY = 45_000; // well inside the time a stage stays listed
 const BURST = 200, PER_SECOND = 40;
 const DEFAULT_VOLUMES: Volumes = { voice: 60, music: 60 };
@@ -192,7 +192,7 @@ export class Room extends DurableObject<Env> {
       case "signal": return this.relaySignal(conn, m);
       case "hearing": return this.relayHearing(conn, m);
       case "report":
-        if (conn.isScreen && this.notes(ws).reports++ < MAX_REPORTS) console.log("screen", JSON.stringify(m.info ?? null).slice(0, 600));
+        if (this.notes(ws).reports++ < MAX_REPORTS) console.log(conn.isScreen ? "screen" : "phone", JSON.stringify(m.info ?? null).slice(0, 900));
         return;
     }
     if (conn.role === "screen") return;

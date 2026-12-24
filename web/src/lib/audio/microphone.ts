@@ -27,6 +27,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
   let ice: IceServer[] | null = null, listeners: Listener[] = [];
   let live = false, level = 0, attempts = 0, openedAt = 0, cutAt = 0;
   let feedback: Feedback | null = null, wakeLock: WakeLockSentinel | null = null;
+  let loudest = 0, sent = 0, skipped = 0, diagnostics: ReturnType<typeof setInterval> | undefined, playsOnPhone = false;
 
   const metering = () => context?.state === "running";
   const unreached = () => listeners.some((l) => peers.get(l.cid)?.pc.connectionState !== "connected");
@@ -40,7 +41,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     const node = new AudioWorkletNode(ctx, "capture");
     node.port.onmessage = ({ data }: MessageEvent<CaptureMessage>) => {
       if (source !== stream) return;
-      if ("peak" in data) { level = Math.max(data.peak, level * 0.8); return; }
+      if ("peak" in data) { level = Math.max(data.peak, level * 0.8); if (data.peak > loudest) loudest = data.peak; return; }
       for (const peer of peers.values()) sendPacket(peer, data.packet);
     };
     capture = node;
@@ -54,8 +55,9 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     const { channel } = peer;
     if (channel?.readyState !== "open") return;
     const waiting = channel.bufferedAmount;
-    if (waiting > MAX_BUFFERED || (waiting > PRESSURE && !peer.skipped)) { peer.skipped = true; return; }
+    if (waiting > MAX_BUFFERED || (waiting > PRESSURE && !peer.skipped)) { peer.skipped = true; skipped++; return; }
     peer.skipped = false;
+    sent++;
     channel.send(packet);
   }
 
@@ -134,6 +136,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     wakeLock = null;
     if (live) send({ t: "mic", on: false });
     live = false;
+    clearInterval(diagnostics);
     setAudioSession("playback");
     onChange();
   }
@@ -143,6 +146,21 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
     if (context && context.state !== "running" && context.state !== "closed") context.resume().catch(() => {});
   }
   document.addEventListener("visibilitychange", () => { if (!document.hidden) wake(); });
+
+  /** Every 2 s while singing: what this phone picks up and sends, so a report of delay or low voice can be explained. */
+  function diagnose() {
+    if (!live || !stream) return;
+    const s = stream.getAudioTracks()[0]?.getSettings() as (MediaTrackSettings & { latency?: number }) | undefined;
+    send({
+      t: "report", info: {
+        what: "mic", peak: Math.round(loudest * 1000) / 1000, sent, skipped, playsHere: playsOnPhone,
+        peers: Array.from(peers.values(), (p) => `${p.near ? "near" : "far"}:${p.pc.connectionState}:${p.channel?.readyState ?? "-"}:${p.channel?.bufferedAmount ?? 0}`),
+        ec: s?.echoCancellation, agc: s?.autoGainControl, ns: s?.noiseSuppression, rate: context?.sampleRate, lat: s?.latency, base: context ? Math.round(context.baseLatency * 1000) : null,
+        ctx: context?.state, agent: navigator.userAgent.slice(-60),
+      },
+    });
+    loudest = sent = skipped = 0;
+  }
 
   function status(): string {
     if (!stream) return "";
@@ -174,6 +192,7 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
 
     async open({ playsHere }: { playsHere: boolean }) {
       setAudioSession("play-and-record");
+      playsOnPhone = playsHere;
       const ctx = new AudioContext({ latencyHint: 0 }); // born inside the touch, as the iPhone requires
       void ctx.resume();
       // With the music coming out of this device, echo cancellation keeps it out of the microphone. Otherwise every
@@ -197,6 +216,8 @@ export function createMicrophone({ send, onChange }: { send: (m: ClientMessage) 
       if (!stream || live) return;
       live = true;
       send({ t: "mic", on: true });
+      clearInterval(diagnostics);
+      diagnostics = setInterval(diagnose, 2000);
       onChange();
     },
     /** After a drop this is a new connection for the room: everything is set up again. */

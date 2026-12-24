@@ -4,7 +4,7 @@ import { PacketDecoder } from "./packet";
 import { VoiceTreatment } from "./treatment";
 
 export type QueueReport = { queueMs: number; guardMs: number; misses: number; received: number; lost: number };
-export type VoiceReport = { peak: number; gain: number };
+export type VoiceReport = { peak: number; gain: number; out: number; gate: number; reference: number; limit: number; returning: number; lagMs: number };
 const toMs = (samples: number) => (samples / sampleRate) * 1000;
 
 registerProcessor("queue", class extends AudioWorkletProcessor {
@@ -38,6 +38,7 @@ registerProcessor("queue", class extends AudioWorkletProcessor {
 registerProcessor("voice", class extends AudioWorkletProcessor {
   private readonly treatment = new VoiceTreatment(sampleRate);
   private peak = 0;
+  private out = 0;
   private elapsed = 0;
   private alive = true;
 
@@ -53,11 +54,13 @@ registerProcessor("voice", class extends AudioWorkletProcessor {
     if (input) for (let i = 0; i < input.length; i++) {
       const x = input[i]!, a = Math.abs(x);
       if (a > this.peak) this.peak = a;
-      out[i] = this.treatment.process(x);
+      const y = (out[i] = this.treatment.process(x));
+      if (y > this.out) this.out = y; else if (-y > this.out) this.out = -y;
     }
     if ((this.elapsed += out.length) > sampleRate / 20) {
-      this.port.postMessage({ peak: this.peak, gain: this.treatment.gain } satisfies VoiceReport);
-      this.elapsed = this.peak = 0;
+      const t = this.treatment, g = t.guard;
+      this.port.postMessage({ peak: this.peak, gain: t.gain, out: this.out, gate: t.gate, reference: t.reference, limit: g.limit, returning: g.returning, lagMs: g.lag * 10 } satisfies VoiceReport);
+      this.elapsed = this.peak = this.out = 0;
     }
     return this.alive;
   }

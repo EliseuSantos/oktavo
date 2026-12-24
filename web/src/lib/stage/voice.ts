@@ -32,8 +32,14 @@ function createTreatment(ctx: AudioContext) {
   analyser.smoothingTimeConstant = 0;
   last.connect(analyser);
   const spectrum = new Float32Array(analyser.frequencyBinCount), detect = createFeedbackDetector();
-  let level = 0, gain = 1, next = 0, maxGain = 12, cuts = 0;
-  node.port.onmessage = ({ data }: MessageEvent<VoiceReport>) => { level = Math.max(data.peak, level * 0.7); gain = data.gain; };
+  let level = 0, gain = 1, next = 0, maxGain = 12, cuts = 0, volume = 1;
+  let latest: VoiceReport | null = null, loudestIn = 0, loudestOut = 0, lowestGate = 1;
+  node.port.onmessage = ({ data }: MessageEvent<VoiceReport>) => {
+    level = Math.max(data.peak, level * 0.7); gain = data.gain; latest = data;
+    if (data.peak > loudestIn) loudestIn = data.peak;
+    if (data.out > loudestOut) loudestOut = data.out;
+    if (data.gate < lowestGate) lowestGate = data.gate;
+  };
   const timer = setInterval(() => {
     if (level < 0.003) return;
     analyser.getFloatFrequencyData(spectrum);
@@ -52,7 +58,14 @@ function createTreatment(ctx: AudioContext) {
   }, 60);
   return {
     input,
-    setVolume(v: number) { node.port.postMessage({ volume: v / 50 }); },
+    setVolume(v: number) { node.port.postMessage({ volume: (volume = v / 50) }); },
+    /** What the treatment did since the last call, for the diagnostics a screen sends while someone sings. */
+    diagnose() {
+      const r3 = (x: number) => Math.round(x * 1000) / 1000;
+      const d = { in: r3(loudestIn), out: r3(loudestOut), gain: r3(gain), gate: r3(lowestGate), ref: r3(latest?.reference ?? 0), limit: latest && isFinite(latest.limit) ? r3(latest.limit) : null, back: r3(latest?.returning ?? 0), lagMs: latest?.lagMs ?? 0, maxGain: r3(maxGain), cuts, vol: r3(volume) };
+      loudestIn = loudestOut = 0; lowestGate = 1;
+      return d;
+    },
     level: () => level, gain: () => gain, cuts: () => cuts,
     dispose() { clearInterval(timer); node.port.postMessage(null); node.disconnect(); input.disconnect(); },
   };
@@ -204,7 +217,15 @@ export function openVoice({ ctx, host, ice, signal, report, onBlocked }: VoiceOp
       }
       before = now;
       if (received + lost > 0) loss = loss * 0.6 + 0.4 * Math.max(0, lost / (received + lost));
-      if (received > 0 && (++measures === 8 || measures === 20)) {
+      if (received > 0 && ++measures % 2 === 0) {
+        const g = quantiles(gaps.slice(-200)), st = quantiles(stalls.slice(-100));
+        report({
+          what: "live", path, raw: usingRaw(), delay: Math.round(delay), net: Math.round(network), q: Math.round(buffer), guard: Math.round(queue?.guardMs ?? 0), misses: queue?.misses ?? 0,
+          recv: received, lost, gapMax: g[4], stallMax: st[4], cap: captureMs, base: Math.round(ctx.baseLatency * 1000), outLat: Math.round(((ctx as AudioContext & { outputLatency?: number }).outputLatency ?? -0.001) * 1000), rate: ctx.sampleRate,
+          ...treatment.diagnose(),
+        });
+      }
+      if (received > 0 && (measures === 8 || measures === 20)) {
         report({
           what: "delay", path, raw: usingRaw(), delay: Math.round(delay), buffer: Math.round(buffer), guard: Math.round(queue?.guardMs ?? 0), misses: queue?.misses ?? 0,
           gaps: quantiles(gaps.splice(0)), stalls: quantiles(stalls.splice(0)), captureMs, network: Math.round(network), base: Math.round(ctx.baseLatency * 1000), rate: ctx.sampleRate,
