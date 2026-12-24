@@ -1,81 +1,81 @@
-# Plano de melhorias do Oktavo
+# Oktavo improvement plan
 
-Atualizado em 24/12/2026. A ordem é a de prioridade: primeiro o que impede uma festa de dar certo, depois o que a deixa melhor.
+Updated on 24/12/2026. The order is the order of priority: first what stops a party from working, then what makes it better.
 
-## Feito nesta rodada (celular)
+## Done in this round (phone)
 
-- **Primeira música com um toque:** o palco vazio sugere três músicas que todo mundo conhece.
-- **Fila mais limpa:** as ações de cada música ficaram discretas, alinhadas sob o título.
-- **Sua vez:** "Pular" deixou de competir com "Começar".
-- **Plateia:** "Acender a luz" vem antes de "Testar microfone".
-- **Avisos:** aparecem abaixo do cabeçalho, sem cobrir o nome e o código da sala.
-- **Início:** o campo do código mostra um exemplo.
+- **First song with one tap:** the empty stage suggests three songs everyone knows.
+- **Cleaner queue:** the actions for each song are now discreet, aligned under the title.
+- **Your turn:** "Pular" (skip) no longer competes with "Começar" (start).
+- **Audience:** "Acender a luz" (turn on the light) comes before "Testar microfone" (test microphone).
+- **Notices:** they appear below the header, without covering the name and the room code.
+- **Home:** the code field shows an example.
 
-## Feito na rodada seguinte (ideias de outros apps de karaokê)
+## Done in the following round (ideas from other karaoke apps)
 
-- **Aplausos contados:** as reações da plateia viram um total, mostrado com a nota e no celular de quem canta.
-- **Prêmios da noite:** nota mais alta, mais aplaudido, dupla da noite e dono do palco, na TV e no celular.
-- **Júri na TV:** o emblema de cada pessoa acende quando o voto dela chega.
-- **Desafios:** quem vai cantar pode sortear um desafio, que aparece na TV e nos celulares.
+- **Counted applause:** the audience's reactions become a total, shown with the score and on the singer's phone.
+- **Awards of the night:** highest score, most applauded, duo of the night and owner of the stage, on the TV and on the phone.
+- **Jury on the TV:** each person's badge lights up when their vote arrives.
+- **Challenges:** whoever is about to sing can draw a challenge, which appears on the TV and on the phones.
 
-## Feito depois (ideias de noites de karaokê e jogos de festa)
+## Done later (ideas from karaoke nights and party games)
 
-- **Bis:** se metade da plateia pede bis, a TV anuncia e quem cantou põe a música de volta na fila com um toque.
-- **Sortear a dupla:** ao chamar para dueto, a sala pode escolher o par.
-- **Lista da festa:** o resumo envia a lista do que foi cantado, com os links.
+- **"Bis" (encore):** if half of the audience asks for an encore, the TV announces it and whoever sang puts the song back in the queue with one tap.
+- **Draw the duo:** when calling for a duet, the room can choose the partner.
+- **Party list:** the summary sends the list of what was sung, with the links.
 
-## Rede local e palcos por perto
+## Local network and nearby stages
 
-- **Caminho da voz à vista:** o celular de quem canta mostra por onde a voz vai (direto pelo Wi-Fi, direto pela internet ou pelo servidor) e o atraso medido pela TV.
-- **Palcos abertos neste Wi-Fi:** a página inicial lista os palcos abertos na mesma rede. O anfitrião pode esconder o seu.
+- **Voice path in view:** the singer's phone shows which way the voice goes (direct over Wi-Fi, direct over the internet or through the server) and the delay measured by the TV.
+- **"Palcos abertos neste Wi-Fi" (stages open on this Wi-Fi):** the home page lists the stages open on the same network. The host can hide theirs.
 
-## 1. Provar nos aparelhos de verdade
+## 1. Prove it on real devices
 
-Tudo o que mede atraso e som foi feito com som simulado, neste Mac.
+Everything that measures delay and sound was done with simulated sound, on this Mac.
 
-| O quê | Pronto quando |
+| What | Done when |
 |---|---|
-| TV LG com a versão nova: voz, vídeo, botão "Aperte OK" | Uma música inteira sem corte, com o atraso registrado |
-| Microfonia com o celular perto da TV e do computador | Sem apito a 1 metro; voz ainda alta a 2 metros |
-| iPhone: tela acesa, volta de outra app, ligação no meio | O microfone retoma sozinho nos três casos |
+| LG TV with the new version: voice, video, "Aperte OK" (press OK) button | A whole song with no dropout, with the delay recorded |
+| Feedback with the phone near the TV and the computer | No howling at 1 metre; voice still loud at 2 metres |
+| iPhone: screen on, return from another app, phone call in the middle | The microphone resumes on its own in all three cases |
 
-## 2. Festa entre casas
+## 2. Party across homes
 
-| O quê | Por quê | Depende de |
+| What | Why | Depends on |
 |---|---|---|
-| Chave TURN da Cloudflare | Sem ela, em 4G e em algumas redes a voz não chega | Criar a chave no painel |
-| Dueto: reconhecer o retorno da voz do parceiro | Hoje cada microfone só se protege da própria voz | — |
-| Enviar a voz uma vez só para três casas ou mais | Hoje o celular envia uma cópia por tela | Medir o atraso que isso soma |
+| Cloudflare TURN key | Without it, on 4G and on some networks the voice does not arrive | Creating the key in the dashboard |
+| Duet: recognise the partner's voice coming back | Today each microphone only protects itself from its own voice | - |
+| Send the voice only once to three homes or more | Today the phone sends one copy per screen | Measuring the delay this adds |
 
-## 3. Achar a música mais rápido
+## 3. Find the song faster
 
-| O quê | Por quê | Depende de |
+| What | Why | Depends on |
 |---|---|---|
-| Busca por nome dentro do Oktavo | Hoje a busca manda a pessoa ao YouTube para copiar o link; é o passo mais longo da festa | Chave da API do YouTube (gratuita, com cota diária) |
-| Sugestões que entram direto na fila | Hoje a sugestão abre a busca | Lista conferida de vídeos de karaokê |
-| "Cantar de novo" no resumo da festa | Repetir o que deu certo | — |
+| Search by name inside Oktavo | Today the search sends the person to YouTube to copy the link; it is the longest step of the party | YouTube API key (free, with a daily quota) |
+| Suggestions that go straight into the queue | Today the suggestion opens the search | A checked list of karaoke videos |
+| "Cantar de novo" (sing again) in the party summary | Repeat what worked | - |
 
-## 4. Palco mais vivo
+## 4. A livelier stage
 
-- **Prêmios no cartaz da festa:** hoje o cartaz compartilhado só traz as notas.
-- **Tema da noite:** o anfitrião escolhe um tema (anos 80, sofrência) que aparece na TV e guia as sugestões.
-- **Plateia sem cantar:** quem só quer assistir entra como plateia, vota e reage, sem ocupar lugar na fila.
-- **Batalha:** duas pessoas cantam a mesma música e a plateia escolhe.
-- **Modo surpresa:** a música sorteada só aparece na hora de cantar.
-- **Gravar o áudio da apresentação** para ouvir ou compartilhar depois (pede consentimento de quem canta).
+- **Awards on the party poster:** today the shared poster only shows the scores.
+- **Theme of the night:** the host picks a theme (the 80s, sofrência) that appears on the TV and guides the suggestions.
+- **Audience without singing:** whoever only wants to watch joins as audience, votes and reacts, without taking a place in the queue.
+- **Battle:** two people sing the same song and the audience chooses.
+- **Surprise mode:** the drawn song only appears when it is time to sing.
+- **Record the audio of the performance** to listen to or share later (asks for the singer's consent).
 
-## 5. Anfitrião e fila
+## 5. Host and queue
 
-- Reordenar a fila arrastando.
-- Limite de músicas por pessoa, para festas grandes.
-- Opção "só o anfitrião pula".
+- Reorder the queue by dragging.
+- Limit of songs per person, for big parties.
+- "só o anfitrião pula" (only the host skips) option.
 
-## 6. Alcance e acessibilidade
+## 6. Reach and accessibility
 
-- Conferir com leitor de tela em celular real (VoiceOver e TalkBack).
-- Instalar como app na tela inicial, com ícone próprio.
-- Inglês e espanhol.
+- Check with a screen reader on a real phone (VoiceOver and TalkBack).
+- Install as an app on the home screen, with its own icon.
+- English and Spanish.
 
-## 7. Saber onde as pessoas travam
+## 7. Know where people get stuck
 
-Contar, sem identificar ninguém, quantas pessoas chegam à porta, entram, pedem música e ligam o microfone. Precisa de uma decisão sua sobre privacidade antes de existir.
+Count, without identifying anyone, how many people reach the door, join, request a song and turn on the microphone. It needs a decision from you about privacy before it exists.

@@ -1,29 +1,29 @@
-# Arquitetura: Svelte e Cloudflare
+# Architecture: Svelte and Cloudflare
 
-No ar em oktavo.eliseu.dev desde 24/12/2026. Provada com um iPhone e um Mac; falta a TV LG.
+Live at oktavo.eliseu.dev since 24/12/2026. Proven with an iPhone and a Mac; the LG TV is still to be tested.
 
-| Parte | Hoje | Destino | Por quê |
+| Part | Today | Target | Why |
 |---|---|---|---|
-| Telas | HTML e JS sem build | Svelte 5 + Vite, com alvo Chrome 87 | Componentes, estado reativo e pouco JS; a TV LG testada usa Chrome 87 |
-| Arquivos | Servidor próprio | Workers Static Assets, com nome por conteúdo | Sem mistura de versões, perto de quem abre |
-| Sala | Memória e JSON em disco | Um Durable Object por sala, com SQLite e WebSocket com hibernação | Um só lugar decide a ordem da festa; sobrevive a reinícios |
-| Prazos (chamada, votação) | `setTimeout` | Alarmes do Durable Object | O objeto pode dormir sem perder o prazo |
-| Voz na mesma sala | WebRTC direto | WebRTC direto, pela rede local | É o menor atraso possível; nada na nuvem ganha disso |
-| Voz sem ligação direta | Pacotes pelo nosso WebSocket | Cloudflare TURN | Mantém Opus e correção de perda do WebRTC |
-| Voz para muitas casas | O celular envia uma cópia por tela | Cloudflare Realtime SFU | O celular envia uma vez só |
-| Fotos | Disco | Armazenamento da sala | Somem com a sala |
-| Vídeo | Player do YouTube | Player do YouTube | O Cloudflare Stream só serve vídeos nossos; não pode copiar os do YouTube |
+| Screens | HTML and JS with no build | Svelte 5 + Vite, targeting Chrome 87 | Components, reactive state and little JS; the LG TV we tested runs Chrome 87 |
+| Files | Our own server | Workers Static Assets, named by content | No mixing of versions, close to whoever opens the page |
+| Room | Memory and JSON on disk | One Durable Object per room, with SQLite and hibernating WebSockets | A single place decides the order of the party; it survives restarts |
+| Deadlines (call to the stage, voting) | `setTimeout` | Durable Object alarms | The object can sleep without losing the deadline |
+| Voice in the same room | Direct WebRTC | Direct WebRTC, over the local network | It is the lowest delay possible; nothing in the cloud beats it |
+| Voice with no direct connection | Packets over our WebSocket | Cloudflare TURN | Keeps Opus and WebRTC's loss correction |
+| Voice to many homes | The phone sends one copy per screen | Cloudflare Realtime SFU | The phone sends only once |
+| Photos | Disk | The room's storage | They disappear with the room |
+| Video | YouTube player | YouTube player | Cloudflare Stream only serves our own videos; it cannot copy the ones on YouTube |
 
-## Voz: o que a pesquisa decidiu
+## Voice: what the research decided
 
-- **Mesma sala:** o que custa é a quantidade de pacotes e o jitter do Wi-Fi, não o tamanho. Opus ou WASM economizariam menos de 0,1 ms de ar e somariam atraso de codec. Ficou ADPCM (4:1, sem atraso) em pacotes de 10 ms com cópia do anterior.
-- **Por que não som cru:** com 8% de perda e 60 ms de atraso, o controle de tráfego do canal de dados segurava 97 KB/s e metade da voz sumia. Com ADPCM, cópia e pacotes alternados sob pressão, a perda foi de 53% para 5%.
-- **Outras casas:** Opus a 96 kbps, pacotes de 10 ms, sem FEC interno (ele puxa o Opus para o modo de fala) e sem corte de silêncio.
-- **WASM:** não vale agora. O tratamento da voz já cabe com folga em JavaScript, e a TV testada (Chrome 87) não tem SIMD em WASM (só a partir do Chrome 91).
-- **Durable Objects não levam voz:** na América do Sul eles costumam nascer nos EUA. Servem para o estado da festa e para apresentar os aparelhos.
+- **Same room:** the cost is the number of packets and the Wi-Fi jitter, not their size. Opus or WASM would save less than 0.1 ms of airtime and would add codec delay. We kept ADPCM (4:1, no delay) in 10 ms packets, each carrying a copy of the previous one.
+- **Why not raw audio:** with 8% loss and 60 ms of delay, the data channel's congestion control held back 97 KB/s and half of the voice went missing. With ADPCM, the copy, and alternate packets under pressure, the loss went from 53% to 5%.
+- **Other homes:** Opus at 96 kbps, 10 ms packets, no in-band FEC (it pulls Opus into speech mode) and no silence suppression.
+- **WASM:** not worth it now. The voice treatment already fits easily in JavaScript, and the TV we tested (Chrome 87) has no SIMD in WASM (only from Chrome 91 on).
+- **Durable Objects do not carry voice:** in South America they are usually created in the US. They are used for the party state and for introducing the devices to each other.
 
-## Falta
+## Still to do
 
-1. Criar a chave TURN: sem ela, a voz só chega quando a ligação direta fecha.
-2. Medir na TV LG.
-3. SFU quando houver três ou mais casas, para o celular enviar a voz uma vez só. Medir antes o atraso que ela soma.
+1. Create the TURN key: without it, the voice only arrives when the direct connection succeeds.
+2. Measure on the LG TV.
+3. SFU when there are three or more homes, so the phone sends the voice only once. Measure the delay it adds first.
